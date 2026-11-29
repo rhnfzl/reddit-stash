@@ -32,6 +32,8 @@ on:
         required: false
       REDDIT_PASSWORD:
         required: false
+      REDDIT_REFRESH_TOKEN:
+        required: false
       IMGUR_CLIENT_IDS:
         required: false
       HEALTHCHECK_URL:
@@ -83,6 +85,7 @@ jobs:
         REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
         REDDIT_USERNAME: ${{ secrets.REDDIT_USERNAME }}
         REDDIT_PASSWORD: ${{ secrets.REDDIT_PASSWORD }}
+        REDDIT_REFRESH_TOKEN: ${{ secrets.REDDIT_REFRESH_TOKEN }}
         IMGUR_CLIENT_IDS: ${{ secrets.IMGUR_CLIENT_IDS }}
         HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
         CYCLE_RUNNER: ${{ inputs.runner }}

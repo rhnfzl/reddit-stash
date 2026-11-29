@@ -17,14 +17,10 @@ from utils.save_utils import relink_media_line
 
 def create_reddit_client() -> praw.Reddit:
     """Create a Reddit client from the configured credentials."""
-    client_id, client_secret, username, password = load_reddit_credentials()
-    return praw.Reddit(
-        client_id=client_id,
-        client_secret=client_secret,
-        username=username,
-        password=password,
-        user_agent=f'Reddit Saved Saver by /u/{username}'
-    )
+    credentials = load_reddit_credentials()
+    username = credentials.get('username')
+    user_agent = f'Reddit Saved Saver by /u/{username}' if username else 'Reddit Saved Saver'
+    return praw.Reddit(user_agent=user_agent, **credentials)
 
 
 def retry_pending_media() -> None:
