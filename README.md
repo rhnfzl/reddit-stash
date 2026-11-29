@@ -1,4 +1,4 @@
-# Reddit Stash: Automatically Save Reddit Posts and Comments to Local, Dropbox, or S3
+# Reddit Stash
 
 [![Python](https://img.shields.io/badge/Python-3.11--3.14-blue.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-Workflow-2088FF?style=for-the-badge&logo=github-actions&logoColor=white)](https://github.com/features/actions)
@@ -8,11 +8,14 @@
 [![Reddit](https://img.shields.io/badge/Reddit-API-FF4500?style=for-the-badge&logo=reddit&logoColor=white)](https://www.reddit.com/dev/api/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
-> **Reddit API Policy Change (November 2025):** Reddit now requires pre-approval to create new API apps. **If you already have API credentials, they still work normally.** New users must apply at [Reddit's API Request Form](https://support.reddithelp.com/hc/en-us/requests/new?ticket_form_id=14868593862164) (expect 2-4 weeks for approval). Alternatively, you can use the [GDPR Export Mode](#gdpr-only-mode-no-api-credentials-needed) to create an index of your saved content without any API credentials. See [Getting API Credentials](#getting-api-credentials) for full details.
+Reddit Stash turns your Reddit saves into Markdown files you can keep locally or sync to Dropbox or S3.
 
-**Reddit Stash** is a Python script designed to help you effortlessly back up your Reddit **saved and posted** posts and comments, plus your **upvoted** posts, to Dropbox, AWS S3, or your local machine. Utilizing GitHub Actions, this script runs every 3 hours during peak hours and twice during off-peak hours, automating the process of archiving your Reddit data after a simple setup.
+- **Without Reddit API access:** [Import a Reddit data export](#gdpr-only-mode-no-api-credentials-needed) to save links to saved posts, saved comments, and upvoted comments. The importer adds archived text when available.
+- **With working Reddit API credentials:** [Run live backups](#using-existing-reddit-api-credentials) of saved and posted items, upvoted posts, and supported media.
 
-> **Looking for search & AI chat?** Check out [reddit-stash-insights](https://github.com/rhnfzl/reddit-stash-insights) — a companion tool that adds semantic search and RAG chat to your Reddit archive.
+> **Reddit is retiring its public Data API.** New requests closed on October 31, 2026. Reddit plans to start removing access on January 12, 2027. Remaining public access is scheduled to end in March 2027. [Reddit's migration update](https://www.reddit.com/r/redditdev/comments/1xulk8k/data_api_migration_reminder_register_your_apps/)
+
+[Reddit Stash Insights](https://github.com/rhnfzl/reddit-stash-insights) adds search and chat to an existing archive.
 
 ## 📋 What You Get
 
@@ -30,11 +33,12 @@ reddit/
 │   └── GDPR_POST_jkl678.md       # From GDPR export (if enabled)
 ├── gdpr_data/                    # GDPR CSV files (if processing enabled)
 │   ├── saved_posts.csv
-│   └── saved_comments.csv
+│   ├── saved_comments.csv
+│   └── comment_votes.csv
 └── file_log.json                 # Tracks processed items
 ```
 
-Each post and comment is formatted with:
+When source data is available, a Markdown file can include:
 - Original title and content
 - Author information
 - Post/comment URL
@@ -53,7 +57,7 @@ Total combined storage: 101.77 MB
 This gives you clear visibility into:
 - **Text content storage**: How much space your saved posts and comments use
 - **Media storage**: How much space downloaded images and videos use
-- **Total storage**: Combined space used for your complete Reddit archive
+- **Total storage**: Combined bytes saved during the run
 
 ## Table of Contents
 - [What You Get](#-what-you-get)
@@ -65,7 +69,7 @@ This gives you clear visibility into:
 - [Setup](#setup)
   - [Prerequisites](#prerequisites)
   - [Installation](#installation)
-    - [GitHub Action Installation](#github-action-installation-recommended)
+    - [GitHub Actions Installation](#github-actions-installation-with-api-access)
     - [Local Installation](#local-installation)
     - [Docker Installation](#docker-installation)
   - [Setup Verification Checklist](#setup-verification-checklist)
@@ -80,7 +84,7 @@ This gives you clear visibility into:
     - [[Retry] - Retry Queue Configuration](#retry---retry-queue-configuration)
     - [[Storage] - Cloud Storage Backend](#storage---cloud-storage-backend)
   - [Important Configuration Notes](#important-configuration-notes)
-  - [Getting API Credentials](#getting-api-credentials)
+  - [Using Existing Reddit API Credentials](#using-existing-reddit-api-credentials)
   - [GDPR-Only Mode (No API Credentials Needed)](#gdpr-only-mode-no-api-credentials-needed)
   - [Setting Up Reddit Environment Variables](#setting-up-reddit-environment-variables)
   - [Setting Up Dropbox App](#setting-up-dropbox-app)
@@ -94,12 +98,11 @@ This gives you clear visibility into:
   - [GDPR Data Processing](#gdpr-data-processing)
 - [File Organization and Utilities](#file-organization-and-utilities)
 - [Frequently Asked Questions](#frequently-asked-questions)
-- [Troubleshooting](#-troubleshooting)
+- [Troubleshooting Cron Jobs](#troubleshooting-cron-jobs)
 - [Security Considerations](#-security-considerations)
 - [Contributing](#contributing)
 - [Acknowledgement](#acknowledgement)
 - [Project Status](#project-status)
-  - [Future Enhancements](#future-enhancements)
 - [License](#license)
 
 ## How It Works
@@ -122,7 +125,7 @@ graph LR
 
 1. **Data Collection**:
    - The script connects to Reddit's API to fetch your saved, posted, or upvoted content
-   - Optionally, it can process your GDPR export data for a complete history
+   - The export importer reads supported CSV files and can run without Reddit API credentials
 
 2. **Processing & Organization**:
    - Content is processed based on your settings (SAVED, ACTIVITY, UPVOTED, or ALL)
@@ -142,59 +145,21 @@ The script is designed to be flexible, allowing you to choose how you collect, p
 
 ## ⚡ Quick Start
 
-For those who want to get up and running quickly, here's a streamlined process:
+### Without API access
 
-### Option 1: GitHub Actions (Easiest Setup)
+Follow [GDPR-only mode](#gdpr-only-mode-no-api-credentials-needed) to import your Reddit data export locally. Import a fresh export when you want to update the archive.
 
-1. Fork this repository.
-2. Set up the required secrets in your GitHub repository:
-   - From Reddit: `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, `REDDIT_USERNAME`, `REDDIT_PASSWORD`
-   - For Dropbox storage: `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `DROPBOX_REFRESH_TOKEN`
-   - For S3 storage: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`, `STORAGE_PROVIDER` (set to `s3`)
-3. Manually trigger the workflow from the Actions tab.
+### With working API credentials
 
-### Option 2: Local Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/YOUR_USERNAME/reddit-stash.git
-   cd reddit-stash
-   ```
-   Replace `YOUR_USERNAME` with your GitHub username (or use `rhnfzl` if using the original repository).
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Set up your environment variables and run:
-   ```bash
-   python reddit_stash.py
-   ```
-
-### Option 3: Docker Installation
-
-1. Build the Docker image:
-   ```bash
-   docker build -t reddit-stash .
-   ```
-2. Run with your environment variables:
-   ```bash
-   docker run -it \
-     -e REDDIT_CLIENT_ID=your_client_id \
-     -e REDDIT_CLIENT_SECRET=your_client_secret \
-     -e REDDIT_USERNAME=your_username \
-     -e REDDIT_PASSWORD=your_password \
-     -v $(pwd)/reddit:/app/reddit \
-     reddit-stash
-   ```
-   *Add cloud storage env vars as needed: Dropbox (`DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `DROPBOX_REFRESH_TOKEN`) or S3 (`STORAGE_PROVIDER=s3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET`). See [Setting Up Dropbox App](#setting-up-dropbox-app) or [Setting Up AWS S3](#setting-up-aws-s3) for details.*
-
-For detailed setup instructions, continue reading the [Setup](#setup) section.
+- [Local installation](#local-installation) for a manual run or your own scheduler.
+- [Docker installation](#docker-installation) for a container with a persistent archive.
+- [GitHub Actions installation](#github-actions-installation-with-api-access) for scheduled backups to Dropbox or S3.
 
 ### Setup Method Comparison
 
 | Feature | GitHub Actions | Local Installation | Docker |
 |---------|---------------|-------------------|--------|
-| **Ease of Setup** | ⭐⭐⭐ (Easiest) | ⭐⭐ | ⭐⭐ |
+| **Bundled setup** | Live API backup | Live API backup or export import | Live API backup or export import |
 | **Automation** | ✅ Runs on schedule | ✅ Manual control or cron | ✅ Built-in scheduling support |
 | **Requirements** | GitHub account | Python 3.11-3.14 | Docker |
 | **Data Storage** | Dropbox or S3 | Local, Dropbox, or S3 | Local, Dropbox, or S3 |
@@ -211,15 +176,15 @@ For detailed setup instructions, continue reading the [Setup](#setup) section.
 - 🔍 **File Deduplication:** Uses intelligent file existence checking to avoid re-downloading content.
 - ⏱️ **Rate Limit Management:** Implements dynamic sleep timers to respect Reddit's API rate limits.
 - 🔒 **GDPR Data Processing:** Optional processing of Reddit's GDPR export data.
-- 🖼️ **Enhanced Media Downloads:** Download images, videos, and other media with dramatically improved success rates (~80% vs previous ~10%), featuring intelligent fallback systems and modern web compatibility.
-- 🔄 **Content Recovery System:** 3-provider cascade for failed downloads and archived Reddit text (Wayback Machine, Arctic Shift, PullPush.io) with SQLite caching and automatic retry across runs.
+- 🖼️ **Media Downloads:** Save supported images, videos, and galleries during live backups. Failed media downloads can leave a link in the Markdown file.
+- 🔄 **Content Recovery:** Media recovery can use Wayback Machine, Arctic Shift, and PullPush. The export importer uses Arctic Shift and PullPush for archived text.
 
 ## 🎯 Why Use Reddit Stash
 
 Reddit Stash was designed with specific use cases in mind:
 
 ### 1. Overcome Reddit's Limitations
-Reddit only shows your most recent 1000 saved posts. With Reddit Stash, you can save everything and go beyond this limitation.
+Live backups can save items that Reddit still returns. A data export can include older saved items outside the live listing.
 
 ### 2. Create a Personal Knowledge Base
 Many users save technical posts, tutorials, or valuable discussions on Reddit. Reddit Stash helps you build a searchable archive of this knowledge.
@@ -228,28 +193,26 @@ Many users save technical posts, tutorials, or valuable discussions on Reddit. R
 Reddit posts and comments can be deleted by users or moderation. Reddit Stash preserves this content in your personal archive.
 
 ### 4. Access Your Content Offline
-All of your saved posts are available locally in markdown format, making them easily accessible even without an internet connection.
+You can read locally saved Markdown and downloaded media offline. Links to Reddit or external media still need a connection.
 
 ### 5. Integration with Note-Taking Systems
 Since content is saved in markdown, you can easily import it into note-taking systems like Obsidian, Notion, or any markdown-compatible tool.
 
 ### 6. Media Preservation
-Beyond text, Reddit Stash can download and preserve images, videos, and other media from posts, ensuring you have complete archives even if external hosting services go offline.
+Downloaded media stays with your archive if the hosting service later removes it.
 
 ## Setup
 
 ### Prerequisites
-- ✅ Python 3.11-3.14 (Python 3.13 recommended for best performance)
-- 🔑 Reddit API credentials
-- 📊 A cloud storage account (optional): Dropbox with API token, or an AWS account with S3 access
+- Python 3.11 to 3.14 for a local install, or Docker for a container.
+- A Reddit data export, or working Reddit API credentials for live backups.
+- A Dropbox or S3 account if you want cloud sync.
 
 ### Installation
 
-Before proceeding with any installation method, ensure that you have set the Reddit environment variables. Follow [Reddit API guide](#setting-up-reddit-environment-variables) to create a Reddit app and obtain the necessary credentials.
+#### GitHub Actions Installation (With API Access)
 
-#### GitHub Action Installation (Recommended)
-
-**Note:** Cloud storage is optional. To use Dropbox, see the [Dropbox App setup](#setting-up-dropbox-app). To use AWS S3 instead, see [Setting Up AWS S3](#setting-up-aws-s3). The GitHub Actions workflow runs the script every 3 hours during peak hours (6:00-21:00 UTC) and twice during off-peak hours (23:00 and 3:00 UTC), syncing files to your configured cloud storage. The workflow is defined in `.github/workflows/reddit_scraper.yml`.
+The bundled workflow stores the archive in Dropbox or S3. It selects Dropbox by default. See [Dropbox setup](#setting-up-dropbox-app) or [S3 setup](#setting-up-aws-s3).
 
 1. **Fork this repository**.
 
@@ -260,23 +223,23 @@ Before proceeding with any installation method, ensure that you have set the Red
     - `REDDIT_CLIENT_SECRET`
     - `REDDIT_USERNAME`
     - `REDDIT_PASSWORD`
-    For Dropbox cloud storage (optional — see [Setting Up Dropbox App](#setting-up-dropbox-app))
+    For Dropbox storage, the default
     - `DROPBOX_APP_KEY`
     - `DROPBOX_APP_SECRET`
     - `DROPBOX_REFRESH_TOKEN`
-    For S3 cloud storage (optional — see [Setting Up AWS S3](#setting-up-aws-s3))
+    For S3 storage
     - `AWS_ACCESS_KEY_ID`
     - `AWS_SECRET_ACCESS_KEY`
     - `AWS_S3_BUCKET`
     - `STORAGE_PROVIDER` = `s3`
-    For Enhanced Media Downloads (Optional - Imgur API registration is permanently closed)
-    - `IMGUR_CLIENT_IDS` (only if you already have an existing Imgur application; one client ID, or several separated by commas)
+    For optional Imgur API access
+    - `IMGUR_CLIENT_IDS` (one existing client ID, or several separated by commas)
 - Enter the respective secret values without any quotes.
 
 After adding all secrets: ![Repository Secrets](resources/repository_secrets.png).
 
 3. **Manually Trigger the Workflow**:
-- Go to the **Actions** tab > Select the **Reddit Stash Scraper** from the list on the left > Click **Run workflow** > Select the branch `main` > Click the green **Run workflow** button. The workflow will then be triggered, and you can monitor its progress in the Actions tab. Upon successful completion, you should see the Reddit folder in your configured cloud storage (Dropbox or S3) or in the Actions artifacts.
+- Go to the **Actions** tab > Select the **Reddit Stash Scraper** from the list on the left > Click **Run workflow** > Select the branch `main` > Click the green **Run workflow** button. The workflow will then be triggered, and you can monitor its progress in the Actions tab. Check your Dropbox folder or S3 bucket for the archive after the run.
 
 4. The workflow runs automatically on a schedule:
    - Every 3 hours during *peak hours* (6:00-21:00 UTC)
@@ -301,13 +264,13 @@ After adding all secrets: ![Repository Secrets](resources/repository_secrets.png
     ```
 
 3. Set up cloud storage (optional). Choose one:
-   - **Dropbox**: Run `pip install -r requirements-dropbox.txt`, then follow [Setting Up Dropbox App](#setting-up-dropbox-app)
+   - **Dropbox**: Follow [Setting Up Dropbox App](#setting-up-dropbox-app), then set `STORAGE_PROVIDER=dropbox`.
    - **AWS S3**: Follow [Setting Up AWS S3](#setting-up-aws-s3)
-   - **Local only**: Skip this step if you only want to save files locally on your system.
+   - **Local only**: Keep `[Storage] provider = none`.
 
-4. Edit the settings.ini file, here is [how to](#settingsini-file)
+4. Edit [settings.ini](#configuration). For an export import, follow [GDPR-only mode](#gdpr-only-mode-no-api-credentials-needed).
 
-5. Set Environment Variables (Optional but preferred):
+5. Set the Reddit environment variables below if you use API access. Set credentials only for your chosen storage provider.
 
     For macOS and Linux:
     ```
@@ -348,24 +311,7 @@ After adding all secrets: ![Repository Secrets](resources/repository_secrets.png
     set IMGUR_CLIENT_ID='your_imgur_client_id'
     ```
 
-    You can verify the setup with:
-    ```
-    echo $REDDIT_CLIENT_ID
-    echo $REDDIT_CLIENT_SECRET
-    echo $REDDIT_USERNAME
-    echo $REDDIT_PASSWORD
-    # If using Dropbox:
-    echo $DROPBOX_APP_KEY
-    echo $DROPBOX_APP_SECRET
-    echo $DROPBOX_REFRESH_TOKEN
-    # If using S3:
-    echo $AWS_ACCESS_KEY_ID
-    echo $AWS_SECRET_ACCESS_KEY
-    echo $AWS_S3_BUCKET
-    echo $STORAGE_PROVIDER
-    # If using Imgur:
-    echo $IMGUR_CLIENT_ID
-    ```
+    Run the script to verify your credentials. Keep secret values out of terminal output and shared logs.
 
 6. Usage:
     * First-time setup:
@@ -1067,9 +1013,7 @@ docker run -d \
   - **Default interval**: 2 hours (7200 seconds)
   - **Custom interval**: Set `SCHEDULE_INTERVAL` to any value ≥ 60 seconds
   - **Graceful shutdown**: Responds to SIGTERM/SIGINT for clean container stops
-- **Two Main Storage Modes**:
-  - **Local-only**: Just Reddit credentials, saves to mounted volume
-  - **Cloud sync**: Dropbox or S3 credentials for automatic cloud backup
+- **Storage**: The default Docker command writes to the mounted folder. Run `storage_utils.py` for cloud transfers or use the [coordinated S3 cycle](#running-on-more-than-one-machine-s3-coordination) for live backups.
 - **Detached Mode**: You can also run in detached mode with `-d` if you prefer:
   ```bash
   docker run -d \
@@ -1307,51 +1251,15 @@ process_api = true                     # Use Reddit API for content
     - `LOG` → `DIR`: Log file corrupted, seeing duplicate downloads
     - `DIR` → `LOG`: Archive stable, want faster processing
 
-* **`unsave_after_download`** - Automatically unsave items after downloading
-  - **Type**: Boolean
+* **`unsave_after_download`** - Remove saved posts and comments from your Reddit saved list after a local write.
   - **Default**: `false`
-  - **Valid Values**: `true`, `false`, `yes`, `no`, `on`, `off`, `1`, `0` (case-insensitive)
-  - **⚠️ CRITICAL WARNING**: THIS IS PERMANENT AND IRREVERSIBLE!
-  - **How It Works**:
-    1. Downloads post/comment to local file
-    2. Verifies download successful
-    3. Unsaves item from Reddit (removes from your saved list)
-    4. Waits 0.5 seconds (rate limit protection)
-    5. Continues to next item
-  - **Use Case - Breaking the 1000-Item Limit**:
-    - Reddit shows max 1000 saved items in your list
-    - Older items beyond 1000 are hidden (but still saved on Reddit)
-    - By unsaving downloaded items, older items "bubble up" into view
-    - Run script multiple times to access progressively older saves
-  - **Workflow Example**:
-    ```
-    Run 1: Download 1000 most recent, unsave them → Access items 1001-2000
-    Run 2: Download next 1000, unsave them → Access items 2001-3000
-    Run 3: Download next 1000, unsave them → Access items 3001-4000
-    Continue until no more items found
-    ```
-  - **Safety Recommendations**:
-    1. **First Run**: Keep `false`, verify downloads work correctly
-    2. **Backup**: Ensure `file_log.json` is backed up (Dropbox/S3/Git)
-    3. **Test**: Try with `save_type = UPVOTED` first (less critical)
-    4. **Enable**: Set to `true` only when confident
-    5. **Monitor**: Check logs for "unsave failed" messages
-  - **Error Handling**:
-    - If unsave fails (API error), script continues (doesn't stop)
-    - Failed unsaves logged but don't retry automatically
-    - Item remains saved on Reddit, can be re-downloaded (will skip if in log)
-  - **Examples**:
-    ```ini
-    unsave_after_download = false  # Safe default
-    unsave_after_download = true   # Enable with caution
-    unsave_after_download = yes    # Also valid
-    ```
+  - See [when unsaving happens](#important-note-about-unsaving) before enabling it.
 
 * **`process_gdpr`** - Process Reddit GDPR export files
   - **Type**: Boolean
   - **Default**: `false`
   - **Valid Values**: `true`, `false`, `yes`, `no`, `on`, `off`, `1`, `0`
-  - **Purpose**: Access complete Reddit history including items beyond 1000-item API limits
+  - **Purpose**: Import saved items and upvoted comments from the export, including items outside the live listings.
   - **Requirements**:
     - GDPR export CSV files in `{save_directory}/gdpr_data/`
     - Expected files: `saved_posts.csv`, `saved_comments.csv`, and optionally `comment_votes.csv` (its upvoted comments are saved as `UPVOTE_COMMENT_` files)
@@ -1364,7 +1272,7 @@ process_api = true                     # Use Reddit API for content
     6. Respects API and archive rate limits
   - **GDPR Export Process**:
     1. Visit https://www.reddit.com/settings/data-request
-    2. Request data (takes 2-30 days to process)
+    2. Request your data. Reddit says preparation may take up to 30 days.
     3. Download ZIP file when ready
     4. Extract `saved_posts.csv`, `saved_comments.csv` and, for upvoted comments, `comment_votes.csv`
     5. Place in `{save_directory}/gdpr_data/`
@@ -1393,8 +1301,8 @@ process_api = true                     # Use Reddit API for content
     | `process_api` | `process_gdpr` | Behavior |
     |---------------|----------------|----------|
     | `true` | `false` | Normal mode: Fetch current saved/posted/upvoted content |
-    | `true` | `true` | Complete mode: Current content + GDPR history |
-    | `false` | `true` | GDPR-only: Only process export files (no API calls for current) |
+    | `true` | `true` | Live listings and export import |
+    | `false` | `true` | Import the export. If credentials are present, use Reddit to enrich items. |
     | `false` | `false` | ⚠️ Does nothing (no content fetched) |
     
   - **When to Set `false`**:
@@ -1589,7 +1497,7 @@ download_videos = true                 # Enable video downloads
 download_albums = true                 # Process image albums/galleries
 
 # Performance
-max_concurrent_downloads = 3           # Parallel downloads per gallery
+max_concurrent_downloads = 10          # Parallel downloads per gallery
 ```
 
 Older settings files may also hold `download_audio`, `thumbnail_size`, `max_image_size`, `create_thumbnails`, `video_quality`, `max_video_size`, `max_album_images`, `download_timeout` and `max_daily_storage_mb`. Nothing reads these keys, so they are ignored and do not limit downloads. File size caps are fixed in the downloaders.
@@ -1605,12 +1513,7 @@ Older settings files may also hold `download_audio`, `thumbnail_size`, `max_imag
   - **What It Does**: 
     - `true`: Enables media download system, attempts to download images/videos/audio
     - `false`: Completely disables media downloads, only saves text content (markdown)
-  - **Performance Impact**:
-    - Enabled: Adds 5-30 minutes per 1000 posts (depends on media count)
-    - Disabled: ~80% faster processing, minimal storage usage
-  - **Storage Impact**:
-    - Enabled: 50MB-5GB+ depending on content (images are heavy!)
-    - Disabled: <50MB for 10,000 text-only posts
+  - **Impact**: Run time and storage use depend on how many files the downloader retrieves and their sizes.
   - **Examples**:
     ```ini
     download_enabled = true   # Enable media downloads
@@ -1626,7 +1529,6 @@ Older settings files may also hold `download_audio`, `thumbnail_size`, `max_imag
     - Direct image links (i.redd.it, i.imgur.com)
     - Reddit galleries
     - External images (direct URLs)
-  - **Success Rate**: ~80% with modern web compatibility
   - **Examples**:
     ```ini
     download_images = true   # Download all images
@@ -1673,17 +1575,16 @@ Older settings files may also hold `download_audio`, `thumbnail_size`, `max_imag
 
 **Performance Controls:**
 
-* **`max_concurrent_downloads`** - Parallel download streams
-  - **Type**: Integer (positive)
-  - **Default**: `3`
-  - **Valid Range**: 1-20 (recommended: 1-10)
-  - **What It Does**: Number of media files downloaded simultaneously
+* **`max_concurrent_downloads`** - Parallel gallery downloads
+  - **Valid values**: Positive integers
+  - **Shipped setting**: `10`. If you omit the key, the fallback is `3`.
+  - **What It Does**: Sets the number of workers for a standalone Reddit gallery. Galleries saved as comment context use one worker.
   - **Trade-offs**:
     
     | Value | Speed | CPU Usage | Memory Usage | Network Load | Best For |
     |-------|-------|-----------|--------------|--------------|----------|
     | **1** | Slow | Low | Low | Light | Slow connections, low-power devices |
-    | **3** | Moderate | Medium | Medium | Moderate | Default, balanced |
+    | **3** | Moderate | Medium | Medium | Moderate | Fewer concurrent requests |
     | **5-7** | Fast | High | High | Heavy | Fast connections, powerful machines |
     | **10+** | Fastest | Very High | Very High | Very Heavy | Server environments, very fast connections |
     
@@ -1695,7 +1596,7 @@ Older settings files may also hold `download_audio`, `thumbnail_size`, `max_imag
   - **Examples**:
     ```ini
     max_concurrent_downloads = 1  # One at a time (safest)
-    max_concurrent_downloads = 3  # Default (balanced)
+    max_concurrent_downloads = 3  # Fewer concurrent requests
     max_concurrent_downloads = 5  # Fast (requires good connection)
     ```
 
@@ -2308,7 +2209,7 @@ Quick alphabetical reference of all 51 settings with links to detailed documenta
 #### M-P
 - **`max_cache_entries`** (Integer, default: 10000) - Maximum cached recovery results | [→ Recovery Section](#recovery-cache-management)
 - **`max_cache_size_mb`** (Integer, default: 100) - Cache size limit in MB | [→ Recovery Section](#recovery-cache-management)
-- **`max_concurrent_downloads`** (Integer, default: 3) - Parallel download streams | [→ Media Section](#media-settings-explained)
+- **`max_concurrent_downloads`** (Integer, shipped: 10, fallback: 3) - Parallel gallery downloads | [→ Media Section](#media-settings-explained)
 - **`max_retries`** (Integer, default: 5) - Maximum retry attempts | [→ Retry Section](#retry-attempt-settings)
 - **`max_retry_delay`** (Integer, default: 86400) - Maximum retry delay cap | [→ Retry Section](#exponential-backoff-settings)
 - **`password`** (String, default: None) - Reddit account password | [→ Configuration Section](#api-configuration-settings)
@@ -2379,121 +2280,54 @@ Note: For Reddit credentials, a real value in settings.ini takes precedence over
 
 #### Media Download Configuration
 
-Reddit Stash includes an advanced media download system that can download images, videos, and other media from Reddit posts and comments. Through modern web technologies and intelligent retry mechanisms, this system achieves **~80% success rates** for media downloads - a dramatic improvement over basic HTTP methods (~10% success).
+Media downloads depend on what each host still serves. The downloader can retry temporary failures and leave a source link when a file is unavailable.
 
-**What this means for you:**
-- Most images and videos from your saved posts will actually be downloaded and preserved
-- Better compatibility with modern hosting services and anti-bot protection
-- Automatic recovery from temporary failures and rate limiting
-- Separate tracking shows you exactly how much media content was successfully saved
+For Imgur, see [Imgur API credentials](#imgur-api-credentials-environment-only). The downloader can try direct image URLs without Imgur credentials.
 
-##### Imgur API Integration (Enhanced Download Support)
+#### Using Existing Reddit API Credentials
 
-**⚠️ Important: Imgur API is permanently closed to new users**
+Keep using your existing script app while Reddit still grants it access. Reddit stopped accepting new requests for public Data API access on October 31, 2026.
 
-**What this means for you:**
-- **Most users**: Reddit Stash works great without Imgur API - you'll get occasional Imgur download failures, which is normal
-- **Lucky few**: If you already had an Imgur application before 2024, you can use it for better Imgur downloads
+Reddit plans to start removing access on January 12, 2027, for apps and users who have neither registered nor responded to its outreach. It schedules the end of remaining public access for March 2027. [Reddit's migration update](https://www.reddit.com/r/redditdev/comments/1xulk8k/data_api_migration_reminder_register_your_apps/)
 
-##### If You DON'T Have Imgur API Access (Most Users)
-
-**This is the normal experience** - don't worry about trying to get Imgur credentials:
-
-✅ **What works perfectly**:
-- Reddit-hosted images and videos (i.redd.it, v.redd.it)
-- Most other image hosting services
-- All text content and metadata
-
-⚠️ **What you might see occasionally**:
-- Some Imgur images fail with "429 rate limit" errors
-- This is expected and normal - not something you need to fix
-
-##### If You DO Have Existing Imgur API Access (Rare)
-
-If you already have an Imgur application from before 2024:
-
-1. **Find your credentials** at https://imgur.com/account/settings/apps
-2. **Set environment variables**:
-   ```bash
-   export IMGUR_CLIENT_ID='your_imgur_client_id'
-   ```
-3. **Enjoy enhanced features**: Better reliability, album support, fewer rate limits
-
-##### Media Download Environment Variables
-
-For enhanced media downloading, you can optionally set these environment variables:
-
-```bash
-# Imgur API (if you have existing credentials)
-export IMGUR_CLIENT_ID='your_imgur_client_id'
-
-# These improve download reliability and enable advanced features
-# Leave unset if you don't have Imgur API access - basic downloads will still work
-```
-
-#### Getting API Credentials
-
-> **Since November 2025**, Reddit's [Responsible Builder Policy](https://support.reddithelp.com/hc/en-us/articles/42728983564564-Responsible-Builder-Policy) requires pre-approval before you can create new API apps. Self-service app creation at `reddit.com/prefs/apps` is no longer available for new users.
-
-**If you already have API credentials** (created before November 2025): Your existing `client_id` and `client_secret` continue to work. No action needed.
-
-**If you need new API credentials:**
-
-1. Apply at [Reddit's API Request Form](https://support.reddithelp.com/hc/en-us/requests/new?ticket_form_id=14868593862164)
-2. In your application, mention:
-   - This is for **personal data backup** (non-commercial)
-   - Low request volume (personal use only)
-   - You only access your own account data
-   - No AI training or commercial use
-3. Wait for approval (typically 2-4 weeks)
-4. Once approved, follow the [Setting Up Reddit Environment Variables](#setting-up-reddit-environment-variables) instructions below
-
-**Don't have API credentials?** See [GDPR-Only Mode](#gdpr-only-mode-no-api-credentials-needed) below for an alternative that works without any API access.
+If your credentials stop working, switch to [GDPR-only mode](#gdpr-only-mode-no-api-credentials-needed) and clear the old credentials from your settings and environment.
 
 #### GDPR-Only Mode (No API Credentials Needed)
 
-If you can't obtain API credentials, you can still create a structured index of your saved Reddit content using Reddit's GDPR data export:
+1. [Request your Reddit data](https://support.reddithelp.com/hc/en-us/articles/360043048352-How-do-I-get-a-copy-of-my-Reddit-data-and-information). Reddit says preparation can take up to 30 days.
+2. Download and extract the ZIP file.
+3. Copy the CSV files listed below into `reddit/gdpr_data/`, or use `{save_directory}/gdpr_data/` if you changed the archive path.
+4. Set these values in `settings.ini`:
 
-1. **Request your Reddit data** at https://www.reddit.com/settings/data-request (takes 2-30 days)
-2. Download and extract the ZIP file
-3. Place `saved_posts.csv` and `saved_comments.csv` in `{save_directory}/gdpr_data/`. Add `comment_votes.csv` to also back up the comments you upvoted, which the API cannot list
-4. Configure `settings.ini`:
    ```ini
    [Settings]
    process_api = false
    process_gdpr = true
    ```
-5. Run the script:
-   ```bash
-   python reddit_stash.py
-   ```
 
-In CSV-only mode, the script creates Markdown files with Reddit links for each saved item, organized by subreddit. It also adds archived titles and post or comment bodies from Arctic Shift when available, with PullPush as a fallback. No media file is downloaded from archive text. CSV-only files go in `r_<subreddit>` folders, and links in either export format (`/r/...` or full `https://www.reddit.com/r/...` URLs) are handled. If you later obtain API credentials, you can re-run with `process_api = true` to fetch full content for each item; the CSV-only files stay alongside.
+5. For a credential-free import, leave the four `[Configuration]` credential fields at `None` and leave the `REDDIT_*` credentials unset.
+6. From the repository directory, run `python reddit_stash.py` after [installing the local dependencies](#local-installation). For Docker, run `docker compose --profile oneshot run --rm reddit-stash-oneshot` with the same files and settings mounted by Compose.
+
+| Export file | What Reddit Stash imports |
+| --- | --- |
+| `saved_posts.csv` | Saved posts |
+| `saved_comments.csv` | Saved comments |
+| `comment_votes.csv` | Comments you upvoted |
+
+The importer creates Markdown files with Reddit links and groups them by subreddit. It accepts both full Reddit URLs and paths starting with `/r/`. It adds available text from Arctic Shift and then PullPush when those providers are enabled. You need working API credentials for media downloads from imported items.
+
+With credentials present, the importer uses Reddit to enrich the export even when `process_api = false`. That setting controls live account listings.
 
 #### Setting Up Reddit Environment Variables
 
-> **Note:** Since November 2025, you must first obtain approval through the [Getting API Credentials](#getting-api-credentials) process above before you can create a Reddit app.
+Use the ID and secret from your existing Reddit script app.
 
-* Create a Reddit app at https://www.reddit.com/prefs/apps or https://old.reddit.com/prefs/apps/
-* Set up the name, select `script`, and provide the `redirect_uri` as per the [PRAW docs](https://praw.readthedocs.io/en/latest/getting_started/authentication.html#password-flow).
+- `REDDIT_CLIENT_ID`: app client ID.
+- `REDDIT_CLIENT_SECRET`: app client secret.
+- `REDDIT_USERNAME`: Reddit account name.
+- `REDDIT_PASSWORD`: Reddit account password. If your account uses two-factor authentication, use `password:123456` with a current code.
 
-![Step 1](resources/reddit_create_app1.png)
-
-* Copy the provided `REDDIT_CLIENT_ID` and the `REDDIT_CLIENT_SECRET` based on the following screenshot:
-
-![Step 2](resources/reddit_create_app2.png)
-
-* `REDDIT_USERNAME` is your reddit username
-* `REDDIT_PASSWORD` is your reddit password
-
-**Important for Two-Factor Authentication (TFA):**
-If your Reddit account has TFA enabled, you must provide your password and TFA code together, separated by a colon (`:`), e.g.:
-```
-REDDIT_PASSWORD='your_password:123456'
-```
-where `123456` is your current TFA code. Alternatively, you can disable TFA for the account to use prawcore authentication.
-If neither is done, prawcore authentication will fail.
-Keep these credentials for the setup.
+Leave the matching fields in `settings.ini` at `None` so the environment values take effect.
 
 #### Setting Up Dropbox app
 For a local install, first run `pip install -r requirements-dropbox.txt`; the Docker image and the GitHub Actions workflows already include it.
@@ -3054,81 +2888,13 @@ docker run --rm --cpus=0.5 -e [...] reddit-stash
 
 ### Important Note About Unsaving
 
-⚠️ **The script includes an option to automatically unsave posts after downloading them (`unsave_after_download` in settings.ini). This feature can be used to cycle through older saved posts beyond Reddit's 1000-item limit.**
+Leave `unsave_after_download = false` to keep your Reddit saved list intact. Use an export to import older saves without changing that list.
 
-#### How it works:
-1. The script downloads and saves a post/comment
-2. If successful, it attempts to unsave the item
-3. A small delay is added between unsave operations to respect Reddit's rate limits
-4. Error handling ensures that failed unsaves don't stop the script
-
-#### Important Considerations:
-- **This process is irreversible** - Once items are unsaved, they cannot be automatically restored to your saved items list
-- **Create backups first** - Always ensure you have a backup of your saved items before enabling this feature
-- **Use with caution** - It's recommended to first run the script without unsaving to verify everything works as expected
-- **Rate Limiting** - The script includes built-in delays to avoid hitting Reddit's API limits
-- **Error Recovery** - If an unsave operation fails, the script will continue processing other items
-
-#### Usage:
-1. Set `unsave_after_download = true` in your settings.ini file
-2. Run the script as normal
-3. The script will now unsave items after successfully downloading them
-4. Run the script multiple times to gradually access older saved items
-
-#### Recommended Workflow:
-1. First run: Keep `unsave_after_download = false` and verify all content downloads correctly
-2. Create a backup of your downloaded content
-3. Enable unsaving by setting `unsave_after_download = true`
-4. Run the script multiple times to access progressively older content
+If you enable unsaving, the script removes newly archived saved items from Reddit after it writes the Markdown and records the local log. A Markdown file can still contain links to media that failed to download. Cloud upload happens later and can fail after an item has been removed. The coordinated S3 cycle rejects this setting.
 
 ### GDPR Data Processing
 
-The script can process Reddit's GDPR data export to access your complete saved post history. When API credentials are available, it uses PRAW to fetch full content for each saved item. **When API credentials are not available** (e.g., due to the [November 2025 API policy change](#getting-api-credentials)), it runs in CSV-only mode, creating a structured index of your saved content with Reddit links. See [GDPR-Only Mode](#gdpr-only-mode-no-api-credentials-needed) for setup without API credentials.
-
-#### How to Use GDPR Export:
-
-1. Request your Reddit data:
-   - Go to https://www.reddit.com/settings/data-request
-   - Request your data (processing may take several days)
-   - Download the ZIP file when ready
-
-2. Extract and place the CSV files:
-   - Inside your save directory (from settings.ini), create a `gdpr_data` folder
-   - Example structure:
-     ```
-     reddit/              # Your save directory
-     ├── gdpr_data/      # GDPR data directory
-     │   ├── saved_posts.csv
-     │   └── saved_comments.csv
-     ├── subreddit1/     # Regular saved content
-     └── file_log.json
-     ```
-
-3. Enable GDPR processing:
-   ```ini
-   [Settings]
-   process_gdpr = true
-   ```
-
-4. Run the script:
-   ```bash
-   python reddit_stash.py
-   ```
-
-#### Technical Details:
-- Uses PRAW's built-in rate limiting when API credentials are available
-- Uses Arctic Shift batches and PullPush fallback for archived CSV-only text
-- Processes both submissions and comments
-- Maintains consistent file naming with "GDPR_" prefix
-- Integrates with existing file logging system
-- Handles API and archive errors gracefully
-
-#### Important Notes:
-- GDPR processing runs after regular API processing when API mode is enabled
-- API mode batches Reddit item IDs, while CSV-only mode batches archive IDs
-- API rate limits are shared with regular API processing
-- Large exports may take significant time to process
-- Duplicate items are automatically skipped via file logging
+See [GDPR-only mode](#gdpr-only-mode-no-api-credentials-needed) for supported CSV files, setup, and archive enrichment. If both processing options are enabled, the export import runs after the live listings.
 
 ### File Organization and Utilities
 
@@ -3155,7 +2921,7 @@ The system includes several utility modules:
 ### General Questions
 
 **Q: Why would I want to backup my Reddit content?**  
-A: Reddit only allows you to access your most recent 1000 saved items. This tool lets you preserve everything beyond that limit and ensures you have a backup even if content is removed from Reddit.
+A: A local archive preserves what the tool downloads. Your data export can supply links to older saves outside the live listing.
 
 **Q: How often does the automated backup run?**
 A: If you use the GitHub Actions setup, it runs on a schedule:
@@ -3168,7 +2934,7 @@ A: Yes, you can run it locally on your machine or set up the Docker container ve
 ### Technical Questions
 
 **Q: Does this access private/NSFW subreddits I've saved content from?**  
-A: Yes, as long as you're logged in with your own Reddit credentials, the script can access any content you've saved, including from private or NSFW subreddits.
+A: Live backups can save items that Reddit returns to your account. CSV-only imports use export links and available public archive text.
 
 **Q: How can I verify the script is working correctly?**  
 A: Check your specified save directory for the backed-up files. They should be organized by subreddit with clear naming conventions.
@@ -3192,7 +2958,7 @@ When using Reddit Stash, keep these security considerations in mind:
 
 ### Content Security
 
-- Reddit Stash downloads and stores all content from saved posts, including links and images
+- The archive can contain post text, links, and downloaded media.
 - Be aware that this may include sensitive or private information if you've saved such content
 - Consider where you're storing the backed-up content and who has access to that location
 - Cloud storage encryption (Dropbox encryption or S3 SSE-S3) provides some protection, but for highly sensitive data, consider additional encryption
@@ -3230,35 +2996,21 @@ python -m unittest discover tests
 
 For quick feedback before committing, add `ruff check .` to your local pre-commit hook.
 GitHub Actions runs the full dependency set on Python 3.11 through 3.14 and runs the
-suite again on Python 3.12 with the requests fallback. It builds the Docker image on
-both Linux architectures for each Python version.
+suite again on Python 3.12 with the requests fallback. Pull requests also build the
+Docker image on native amd64 and arm64 runners for each supported Python version.
 
 ### Acknowledgement
 - This project was inspired by [reddit-saved-saver](https://github.com/tobiasvl/reddit-saved-saver).
 
 ## Project Status
 
-### Future Enhancements
-Have an idea for improving Reddit Stash? Feel free to suggest it in the issues or contribute a pull request!
+The project supports local export imports and live backups while Reddit still grants public API access.
 
-**✅ Recently Implemented:**
-- **Content Recovery System** - 3-provider cascade for failed downloads and archived Reddit text (Wayback Machine, Arctic Shift, PullPush.io) with SQLite caching and automatic retry across runs
-- **Advanced Media Download System** - Modern web compatibility with HTTP/2 support and browser impersonation
-- **Comprehensive Rate Limiting** - Multi-layer rate limiting with provider-specific limits and intelligent backoff
+Media downloads already support parallel downloads within a gallery, a retry queue that persists across runs, and switches for images, videos, and galleries. The terminal shows item progress and totals for Markdown and media saved during each run.
 
-**🔮 Planned Enhancements:**
-- [ ] Improve error handling for edge cases
-- [ ] Add support for additional cloud storage providers (Google Drive, OneDrive)
-- [ ] Create a simple web interface for configuration
-- [ ] **Enhanced Media Processing**
-  - Video compression and format conversion options
-  - Parallel downloads with queue management
-  - Selective downloads by file size/type with user-defined rules
-  - Download progress tracking and statistics
-- [ ] **Additional Recovery Providers**
-  - Archive.today integration
-  - Library of Congress web archive
-  - Custom recovery provider plugins
+File size limits are set by the downloaders. Video handling can merge Reddit's audio and video streams with FFmpeg.
+
+Use [GitHub Issues](https://github.com/rhnfzl/reddit-stash/issues) to report a problem or suggest a change.
 
 ## License
 
