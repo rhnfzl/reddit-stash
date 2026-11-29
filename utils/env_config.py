@@ -37,11 +37,9 @@ def load_reddit_credentials() -> tuple[str, str, str, str]:
     if missing:
         msg = (
             f"Missing Reddit API credentials: {', '.join(missing)}\n\n"
-            "Since November 2025, Reddit requires pre-approval to create new API apps.\n"
-            "If you need new credentials, apply here (2-4 week wait):\n"
-            "  https://support.reddithelp.com/hc/en-us/requests/new?ticket_form_id=14868593862164\n\n"
-            "Existing credentials (created before Nov 2025) still work normally.\n"
-            "Set credentials via environment variables (REDDIT_CLIENT_ID, etc.) or in settings.ini.\n\n"
+            "Reddit has closed new requests for public Data API access.\n"
+            "If you still have access, set your existing credentials via environment variables\n"
+            "(REDDIT_CLIENT_ID, etc.) or in settings.ini.\n\n"
             "Alternative: Set process_api=false and process_gdpr=true in settings.ini\n"
             "to process your Reddit GDPR export data without API credentials."
         )
