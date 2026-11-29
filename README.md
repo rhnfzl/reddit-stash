@@ -151,6 +151,8 @@ Follow [GDPR-only mode](#gdpr-only-mode-no-api-credentials-needed) to import you
 
 ### With working API credentials
 
+Check your app type in [Reddit's app settings](https://www.reddit.com/prefs/apps). Use a username and password for a script app, or [set up a refresh token](#using-a-reddit-refresh-token) for a web app.
+
 - [Local installation](#local-installation) for a manual run or your own scheduler.
 - [Docker installation](#docker-installation) for a container with a persistent archive.
 - [GitHub Actions installation](#github-actions-installation-with-api-access) for scheduled backups to Dropbox or S3.
@@ -221,8 +223,7 @@ The bundled workflow stores the archive in Dropbox or S3. It selects Dropbox by 
 - Add the following secrets individually:
     - `REDDIT_CLIENT_ID`
     - `REDDIT_CLIENT_SECRET`
-    - `REDDIT_USERNAME`
-    - `REDDIT_PASSWORD`
+    - `REDDIT_USERNAME` and `REDDIT_PASSWORD` for password login, or `REDDIT_REFRESH_TOKEN` for [refresh-token login](#using-a-reddit-refresh-token).
     For Dropbox storage, the default
     - `DROPBOX_APP_KEY`
     - `DROPBOX_APP_SECRET`
@@ -2286,7 +2287,14 @@ For Imgur, see [Imgur API credentials](#imgur-api-credentials-environment-only).
 
 #### Using Existing Reddit API Credentials
 
-Keep using your existing script app while Reddit still grants it access. Reddit stopped accepting new requests for public Data API access on October 31, 2026.
+Use your existing Reddit app while Reddit still grants it API access. Both login methods need the app's client ID and secret.
+
+| Reddit app type | Account credentials for Reddit Stash |
+| --- | --- |
+| Script app | `REDDIT_USERNAME` and `REDDIT_PASSWORD` |
+| Web app | [`REDDIT_REFRESH_TOKEN`](#using-a-reddit-refresh-token) |
+
+Reddit stopped accepting new requests for public Data API access on October 31, 2026.
 
 Reddit plans to start removing access on January 12, 2027, for apps and users who have neither registered nor responded to its outreach. It schedules the end of remaining public access for March 2027. [Reddit's migration update](https://www.reddit.com/r/redditdev/comments/1xulk8k/data_api_migration_reminder_register_your_apps/)
 
@@ -2320,14 +2328,30 @@ With credentials present, the importer uses Reddit to enrich the export even whe
 
 #### Setting Up Reddit Environment Variables
 
-Use the ID and secret from your existing Reddit script app.
+Use the ID and secret from your existing Reddit app.
 
 - `REDDIT_CLIENT_ID`: app client ID.
 - `REDDIT_CLIENT_SECRET`: app client secret.
-- `REDDIT_USERNAME`: Reddit account name.
-- `REDDIT_PASSWORD`: Reddit account password. If your account uses two-factor authentication, use `password:123456` with a current code.
+- `REDDIT_USERNAME`: Reddit account name for script app password login.
+- `REDDIT_PASSWORD`: Reddit account password for script app password login. If your account uses two-factor authentication, use `password:123456` with a current code.
+- `REDDIT_REFRESH_TOKEN`: Optional token for the Reddit account to back up. When set, it takes precedence over the username and password.
 
 Leave the matching fields in `settings.ini` at `None` so the environment values take effect.
+
+##### Using a Reddit refresh token
+
+If Reddit returns `Only script apps may use password auth`, use this setup with your web app. A refresh token lets Reddit Stash get access tokens for the account you authorize.
+
+1. Use a redirect URI registered with your existing Reddit app, such as `http://localhost:8080`.
+2. Follow [PRAW's OAuth code flow](https://praw.readthedocs.io/en/stable/getting_started/authentication.html#code-flow). Request `duration="permanent"` and the `identity`, `history`, and `read` scopes. Add the `save` scope only if you enable `unsave_after_download`.
+3. Authorize with the Reddit account you want to back up. Save the refresh token returned by `reddit.auth.authorize(code)` and keep it private.
+4. Set `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, and `REDDIT_REFRESH_TOKEN`. For a local run, export them in your shell. For Docker Compose, put them in your private `.env` file. For GitHub Actions, add them as repository secrets.
+
+For a direct Docker run, pass a private environment file and mount your archive:
+
+```bash
+docker run --rm --env-file .env -v "$(pwd)/reddit:/app/reddit" reddit-stash
+```
 
 #### Setting Up Dropbox app
 For a local install, first run `pip install -r requirements-dropbox.txt`; the Docker image and the GitHub Actions workflows already include it.

@@ -103,12 +103,21 @@ class TestCredentialSources(SettingsFileTestCase):
 
     def test_settings_value_wins_and_env_fills_the_rest(self):
         self.write_settings('[Configuration]\nclient_id = ini-id\nclient_secret = None\nusername =\n')
-        with patch.dict(os.environ, self.ENV):
-            self.assertEqual(load_reddit_credentials(), ('ini-id', 'env-secret', 'env-user', 'env-pass'))
+        with patch.dict(os.environ, self.ENV, clear=True):
+            self.assertEqual(load_reddit_credentials(), {
+                'client_id': 'ini-id', 'client_secret': 'env-secret', 'username': 'env-user', 'password': 'env-pass',
+            })
 
     def test_missing_credentials_are_named(self):
-        with patch.dict(os.environ, {k: '' for k in self.ENV}):
+        with patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(MissingCredentialsError, 'REDDIT_PASSWORD'):
+                load_reddit_credentials()
+
+    def test_refresh_token_still_requires_client_id_and_secret(self):
+        with patch.dict(os.environ, {
+            'REDDIT_REFRESH_TOKEN': 'example-token', 'REDDIT_CLIENT_ID': 'None', 'REDDIT_CLIENT_SECRET': 'None',
+        }, clear=True):
+            with self.assertRaisesRegex(MissingCredentialsError, 'REDDIT_CLIENT_ID, REDDIT_CLIENT_SECRET'):
                 load_reddit_credentials()
 
 
@@ -133,7 +142,7 @@ class TestMainUsesSharedLoader(SettingsFileTestCase):
 
     def test_gdpr_only_run_falls_back_when_credentials_are_missing(self):
         self._gdpr_only()
-        with patch('reddit_stash.create_reddit_client', side_effect=MissingCredentialsError('none')), \
+        with patch.dict(os.environ, {}, clear=True), \
                 patch('reddit_stash.process_gdpr_export', return_value=RunStats()) as export, \
                 patch('reddit_stash.retry_pending_media'):
             output = self._run_main()

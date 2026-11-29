@@ -192,6 +192,7 @@ def _clone_reddit(reddit: praw.Reddit) -> praw.Reddit:
     return praw.Reddit(
         client_id=reddit.config.client_id,
         client_secret=reddit.config.client_secret,
+        refresh_token=reddit.config.refresh_token,
         username=reddit.config.username,
         password=reddit.config.password,
         user_agent=reddit.config.user_agent,

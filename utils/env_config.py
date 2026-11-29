@@ -5,9 +5,11 @@ invalid_config = (None, '', "None")
 
 SETTINGS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'settings.ini')
 
-_CREDENTIAL_SOURCES = (
+_APP_CREDENTIAL_SOURCES = (
     ('client_id', 'REDDIT_CLIENT_ID'),
     ('client_secret', 'REDDIT_CLIENT_SECRET'),
+)
+_PASSWORD_CREDENTIAL_SOURCES = (
     ('username', 'REDDIT_USERNAME'),
     ('password', 'REDDIT_PASSWORD'),
 )
@@ -24,16 +26,24 @@ def load_settings() -> configparser.ConfigParser:
     return config_parser
 
 
-def load_reddit_credentials() -> tuple[str, str, str, str]:
-    """Load Reddit credentials from settings.ini, falling back to environment variables for unset values."""
+def load_reddit_credentials() -> dict[str, str | None]:
+    """Load PRAW credentials for the configured login method."""
     config_parser = load_settings()
+    refresh_token = os.getenv('REDDIT_REFRESH_TOKEN', '').strip()
+    use_refresh_token = refresh_token not in invalid_config
 
-    credentials = {}
-    for key, env_name in _CREDENTIAL_SOURCES:
+    sources = _APP_CREDENTIAL_SOURCES
+    if not use_refresh_token:
+        sources += _PASSWORD_CREDENTIAL_SOURCES
+
+    credentials: dict[str, str | None] = {}
+    missing = []
+    for key, env_name in sources:
         value = config_parser.get('Configuration', key, fallback=None)
-        credentials[env_name] = value if value not in invalid_config else os.getenv(env_name)
+        credentials[key] = value if value not in invalid_config else os.getenv(env_name)
+        if credentials[key] in invalid_config:
+            missing.append(env_name)
 
-    missing = [env_name for env_name, value in credentials.items() if not value]
     if missing:
         msg = (
             f"Missing Reddit API credentials: {', '.join(missing)}\n\n"
@@ -45,4 +55,7 @@ def load_reddit_credentials() -> tuple[str, str, str, str]:
         )
         raise MissingCredentialsError(msg)
 
-    return tuple(credentials.values())
+    if use_refresh_token:
+        # Explicitly clear password credentials so PRAW cannot load them from its own settings.
+        credentials.update(refresh_token=refresh_token, username=None, password=None)
+    return credentials
