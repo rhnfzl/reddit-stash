@@ -457,6 +457,83 @@ class TestDropboxStorageProvider(unittest.TestCase):
         self.assertEqual(result.uploaded, 2)
         self.assertEqual([path for path, _ in uploaded_paths], [post_path, log_path])
 
+    def _file_metadata(self, path_display, content_hash="a" * 64, size=7):
+        from dropbox.files import FileMetadata
+        import datetime
+        return FileMetadata(
+            name=os.path.basename(path_display),
+            id="id:" + path_display,
+            client_modified=datetime.datetime(2024, 1, 1),
+            server_modified=datetime.datetime(2024, 1, 1),
+            rev="0123456789",
+            size=size,
+            path_lower=path_display.lower(),
+            path_display=path_display,
+            content_hash=content_hash,
+        )
+
+    def test_list_files_keeps_original_case(self):
+        provider = self._make_provider()
+        provider._dbx = MagicMock()
+        entry = self._file_metadata("/reddit/r_AskReddit/POST_abc.md")
+        provider._dbx.files_list_folder.return_value = MagicMock(entries=[entry], has_more=False)
+
+        files = provider.list_files("/reddit")
+
+        self.assertEqual([f.remote_path for f in files], ["/reddit/r_AskReddit/POST_abc.md"])
+
+    def test_get_file_info_keeps_original_case(self):
+        provider = self._make_provider()
+        provider._dbx = MagicMock()
+        provider._dbx.files_get_metadata.return_value = self._file_metadata("/reddit/file_log.json")
+        provider._dbx.files_get_metadata.return_value.path_display = "/Reddit/File_Log.json"
+
+        info = provider.get_file_info("/reddit/file_log.json")
+
+        self.assertEqual(info.remote_path, "/Reddit/File_Log.json")
+
+    def test_download_restores_original_case(self):
+        provider = self._make_provider()
+        provider._dbx = MagicMock()
+        entry = self._file_metadata("/reddit/r_AskReddit/POST_abc.md")
+        provider._dbx.files_list_folder.return_value = MagicMock(entries=[entry], has_more=False)
+        downloaded = []
+
+        def download(remote_path, local_path):
+            downloaded.append((remote_path, local_path))
+            return 7
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(provider, "_download_to", side_effect=download):
+                result = provider.download_directory("/reddit", temp_dir)
+            expected = os.path.join(temp_dir, "r_AskReddit", "POST_abc.md")
+
+        self.assertEqual(result.failed, 0)
+        self.assertEqual(downloaded, [("/reddit/r_AskReddit/POST_abc.md", expected)])
+
+    def test_upload_skips_unchanged_file_with_mixed_case_remote(self):
+        provider = self._make_provider()
+        provider._dbx = MagicMock()
+        provider._max_workers = 1
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            os.makedirs(os.path.join(temp_dir, "r_AskReddit"))
+            post_path = os.path.join(temp_dir, "r_AskReddit", "POST_abc.md")
+            with open(post_path, "w", encoding="utf-8") as output_file:
+                output_file.write("content")
+
+            from utils.storage.dropbox_provider import _dropbox_content_hash
+            entry = self._file_metadata(
+                "/reddit/r_AskReddit/POST_abc.md", content_hash=_dropbox_content_hash(post_path))
+            provider._dbx.files_list_folder.return_value = MagicMock(entries=[entry], has_more=False)
+
+            with patch.object(provider, "_raw_upload") as raw_upload:
+                result = provider.upload_directory(temp_dir, "/reddit")
+
+        raw_upload.assert_not_called()
+        self.assertEqual(result.skipped, 1)
+        self.assertEqual(result.uploaded, 0)
+
 
 # ---------------------------------------------------------------
 # Migration
