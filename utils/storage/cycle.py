@@ -7,6 +7,7 @@ Exit codes: 0 success, 2 failure, 3 skipped (lease held, lost race, or fresh).
 """
 
 import argparse
+import glob
 import logging
 import os
 import shutil
@@ -19,10 +20,12 @@ from collections.abc import Callable
 
 import requests
 
+from utils.constants import GDPR_DIR_NAME
 from utils.env_config import load_settings
 from utils.storage.base import StorageProvider
 from utils.storage.factory import (
     StorageConfig,
+    configured_local_dir,
     get_remote_directory,
     get_storage_provider,
     load_local_dir,
@@ -55,7 +58,9 @@ def _coordination_problems(config: StorageConfig) -> list[str]:
     if parser.getboolean("Settings", "unsave_after_download", fallback=False):
         problems.append("unsave_after_download = true can lose items if an upload fails")
     if parser.getboolean("Settings", "process_gdpr", fallback=False):
-        problems.append("process_gdpr = true needs the CSV export on every runner")
+        export_dir = os.path.join(configured_local_dir(), GDPR_DIR_NAME)
+        if not glob.glob('*.csv', root_dir=export_dir):
+            problems.append(f"process_gdpr = true needs the CSV export in '{export_dir}' on this runner")
     if load_sync_check_type() != "LOG":
         problems.append("coordination needs check_type = LOG")
     return problems
@@ -122,10 +127,14 @@ def _has_files(path: str) -> bool:
     return any(files for _root, _dirs, files in os.walk(path))
 
 
+def _entries(save_dir: str) -> list[str]:
+    """Paths in the save directory, without the GDPR export: the user puts that there, not a cycle."""
+    return [os.path.join(save_dir, name) for name in os.listdir(save_dir) if name != GDPR_DIR_NAME]
+
+
 def _clear_dir(path: str) -> None:
     """Empty the save directory this cycle filled (it was empty when the cycle started)."""
-    for name in os.listdir(path):
-        full = os.path.join(path, name)
+    for full in _entries(path):
         if os.path.isdir(full) and not os.path.islink(full):
             shutil.rmtree(full)
         else:
@@ -140,9 +149,9 @@ def _run_cycle_with_lease(args: argparse.Namespace, run_backup: Callable[[], boo
     config = load_storage_config()
     problems = _coordination_problems(config)
     local_dir = load_local_dir()
-    if _has_files(local_dir):
+    if any(not os.path.isdir(path) or _has_files(path) for path in _entries(local_dir)):
         # Leftover local files may be older than S3 and would be uploaded over newer copies.
-        problems.append(f"the save directory '{local_dir}' must be empty; use a separate "
+        problems.append(f"the save directory '{local_dir}' must be empty (except {GDPR_DIR_NAME}/); use a separate "
                         "folder (e.g. storage_utils.py --download) for a local copy")
     if problems:
         logger.error("Coordinated run refused:")

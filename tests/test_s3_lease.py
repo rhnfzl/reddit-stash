@@ -368,6 +368,15 @@ class TestCycle(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 0)
         self.assertEqual(os.listdir(self.local_dir), [])
 
+    def test_gdpr_export_may_wait_in_the_save_directory_and_is_kept(self):
+        export = os.path.join(self.local_dir, "gdpr_data", "saved_posts.csv")
+        os.mkdir(os.path.dirname(export))
+        with open(export, "w") as f:
+            f.write("id,permalink\n")
+
+        self.assertEqual(self._run(), 0)
+        self.assertTrue(os.path.exists(export))
+
     def test_unconfirmed_release_is_reported_as_failure(self):
         with patch.object(S3Lease, "release", return_value=False):
             self.assertEqual(self._run(), self.su.EXIT_CYCLE_FAILED)

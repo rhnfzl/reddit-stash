@@ -14,6 +14,8 @@ Reddit Stash turns your Reddit saves into Markdown files you can keep locally or
 - **With working Reddit API credentials:** [Run live backups](#using-existing-reddit-api-credentials) of saved and posted items, upvoted posts, and supported media.
 
 > **Reddit is retiring its public Data API.** New requests closed on October 31, 2026. Reddit plans to start removing access on January 12, 2027. Remaining public access is scheduled to end in March 2027. [Reddit's migration update](https://www.reddit.com/r/redditdev/comments/1xulk8k/data_api_migration_reminder_register_your_apps/)
+>
+> **If you run live backups, [contact Reddit or register your app](#keeping-api-access-until-march-2027) before January 12.**
 
 [Reddit Stash Insights](https://github.com/rhnfzl/reddit-stash-insights) adds search and chat to an existing archive.
 
@@ -2298,6 +2300,23 @@ Reddit stopped accepting new requests for public Data API access on October 31, 
 
 Reddit plans to start removing access on January 12, 2027, for apps and users who have neither registered nor responded to its outreach. It schedules the end of remaining public access for March 2027. [Reddit's migration update](https://www.reddit.com/r/redditdev/comments/1xulk8k/data_api_migration_reminder_register_your_apps/)
 
+##### Keeping API access until March 2027
+
+[Reddit's registration form](https://developers.reddit.com/app-registration) expects two accounts: the human account you log in with, and a separate bot account. It rejects your own account with "You can't register your own account as an app". Reddit Stash signs in as the account that owns your saved items, so for most users the form does not work.
+
+If the form rejects your account:
+
+1. Before January 12, 2027, write to Reddit through its [developer support form](https://support.reddithelp.com/hc/en-us/requests/new?ticket_form_id=14868593862164). Reddit says it starts with apps and users that have neither registered nor engaged with its Developer Platform team, but it does not promise that a message keeps your access.
+2. Give the client ID you use as `REDDIT_CLIENT_ID`. Say that it is a private, read-only backup of your own saved, posted, and upvoted items, and ask how to register it.
+3. Do not register a new bot account in its place. It cannot read your saved items, and Reddit no longer accepts requests for new API access.
+
+If your Reddit app does belong to a separate bot account, register that account. Reddit shows a public "App" label on registered accounts.
+
+Neither step extends access past March 2027. Until your access ends:
+
+- Keep live backups running. They save the full text and media, which an export does not contain.
+- [Request your Reddit data](https://support.reddithelp.com/hc/en-us/articles/360043048352-How-do-I-get-a-copy-of-my-Reddit-data-and-information) and import it while your credentials still work. Reddit's listings stop at about 1,000 items each, and the export has no such limit.
+
 If your credentials stop working, switch to [GDPR-only mode](#gdpr-only-mode-no-api-credentials-needed) and clear the old credentials from your settings and environment.
 
 #### GDPR-Only Mode (No API Credentials Needed)
@@ -2314,7 +2333,8 @@ If your credentials stop working, switch to [GDPR-only mode](#gdpr-only-mode-no-
    ```
 
 5. For a credential-free import, leave the four `[Configuration]` credential fields at `None` and leave the `REDDIT_*` credentials unset.
-6. From the repository directory, run `python reddit_stash.py` after [installing the local dependencies](#local-installation). For Docker, run `docker compose --profile oneshot run --rm reddit-stash-oneshot` with the same files and settings mounted by Compose.
+6. If your archive is in Dropbox or S3, run `python storage_utils.py --download` first, so the import knows what is already saved. With `STORAGE_COORDINATION=true`, skip this step and the next one, and follow [the coordinated import](#running-on-more-than-one-machine-s3-coordination) instead.
+7. From the repository directory, run `python reddit_stash.py` after [installing the local dependencies](#local-installation). For Docker, run `docker compose --profile oneshot run --rm reddit-stash-oneshot` with the same files and settings mounted by Compose.
 
 | Export file | What Reddit Stash imports |
 | --- | --- |
@@ -2322,7 +2342,9 @@ If your credentials stop working, switch to [GDPR-only mode](#gdpr-only-mode-no-
 | `saved_comments.csv` | Saved comments |
 | `comment_votes.csv` | Comments you upvoted |
 
-The importer creates Markdown files with Reddit links and groups them by subreddit. It accepts both full Reddit URLs and paths starting with `/r/`. It adds available text from Arctic Shift and then PullPush when those providers are enabled. You need working API credentials for media downloads from imported items.
+The importer creates Markdown files with Reddit links and groups them by subreddit. It accepts both full Reddit URLs and paths starting with `/r/`. It adds available text, and the address a link or image post points to, from Arctic Shift and then PullPush when those providers are enabled. Both are volunteer archives that can be down or miss recent items, so some files may hold only the Reddit link; run the import again later to fill those in. You need working API credentials for media downloads from imported items.
+
+Items that `file_log.json` already lists from a live backup are skipped, so an export only adds what is missing.
 
 With credentials present, the importer uses Reddit to enrich the export even when `process_api = false`. That setting controls live account listings.
 
@@ -2569,7 +2591,15 @@ python storage_utils.py --cycle --require-stale 6     # only run if the last suc
   local files may be older than S3 and would overwrite newer copies. For a local copy of your
   backup, download S3 into a separate folder.
 - Not supported with coordination yet: Dropbox, custom S3 endpoints, `check_type = DIR`,
-  `unsave_after_download = true`, `process_gdpr = true`.
+  `unsave_after_download = true`.
+- To import a [GDPR export](#gdpr-only-mode-no-api-credentials-needed), put its CSV files in
+  `<save_directory>/gdpr_data/` on one runner, set `process_gdpr = true` there, and run `--cycle` once.
+  The CSV files are uploaded with the backup and stay in that folder afterwards. Runners without
+  the CSV files refuse `process_gdpr = true`.
+  - Without working API access, also set `process_api = false` and clear the Reddit credentials on
+    that runner. Otherwise the run stops at the live listings, or every row fails.
+  - A run that hits its time limit uploads nothing. If a very large export does, split the CSV files
+    and import them in parts.
 - Optional: set `HEALTHCHECK_URL` (e.g. a healthchecks.io ping URL) to be alerted when
   successful runs stop.
 - Every runner must be stopped before the lease expires (210 minutes), e.g. with a hard
