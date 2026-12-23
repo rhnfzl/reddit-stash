@@ -13,7 +13,7 @@ ARCTIC_SHIFT_BASE_URL = 'https://arctic-shift.photon-reddit.com/api'
 ARCTIC_SHIFT_SERVICE = 'arctic_shift'
 ARCTIC_SHIFT_BATCH_SIZE = 500
 
-POST_FIELDS = ('id', 'title', 'selftext', 'subreddit', 'author', 'created_utc', 'score')
+POST_FIELDS = ('id', 'title', 'selftext', 'url', 'subreddit', 'author', 'created_utc', 'score')
 COMMENT_FIELDS = ('id', 'body', 'link_id', 'parent_id', 'subreddit', 'author', 'created_utc', 'score')
 
 

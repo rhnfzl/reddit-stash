@@ -85,6 +85,20 @@ class TestStorageCliUsesSharedLoader(SettingsFileTestCase):
         self.assertIn('unsave_after_download', problems[0])
         self.assertIn('process_gdpr', problems[1])
 
+    def test_coordination_allows_a_gdpr_import_only_where_the_export_is(self):
+        self.write_settings(f'[Settings]\nsave_directory = {self.root}/save\nprocess_gdpr = true\ncheck_type = LOG\n')
+        config = SimpleNamespace(provider=StorageProvider.S3, s3_endpoint_url=None, remote_directory='/stash')
+        self.assertIn('process_gdpr', _coordination_problems(config)[0])
+
+        export_dir = os.path.join(self.root, 'save', 'gdpr_data')
+        os.makedirs(os.path.join(export_dir, 'unzipped'))
+        for misplaced in ('.DS_Store', 'unzipped/saved_posts.csv'):  # the importer reads neither
+            open(os.path.join(export_dir, misplaced), 'w').close()
+        self.assertIn('process_gdpr', _coordination_problems(config)[0])
+
+        open(os.path.join(export_dir, 'saved_posts.csv'), 'w').close()
+        self.assertEqual(_coordination_problems(config), [])
+
 
 class TestValidatorModeCase(SettingsFileTestCase):
     SETTINGS = '[Settings]\nsave_type = saved\ncheck_type = log\n'

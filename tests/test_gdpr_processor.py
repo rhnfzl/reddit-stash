@@ -278,6 +278,68 @@ class TestGdprExportProcessing(unittest.TestCase):
         self.assertEqual((stats.skipped, stats.processed), (1, 0))
         self.assertEqual(export.read_text(encoding='utf-8'), 'kept')
 
+    def test_items_already_backed_up_through_the_api_are_not_imported_again(self):
+        self._write_export_rows('saved_posts.csv', ['live1', 'api1', 'failed1', 'new1'])
+        self._write_export_rows('saved_comments.csv', ['live1', 'live2'])
+        self._write_votes([('live2', 'up')])
+        saved = {'type': 'Submission', 'file_path': 'x.md'}
+        file_log = {
+            'live1-u_some-user-Submission-SAVED_POST': saved,
+            'api1-test-Submission-POST': saved,
+            'failed1-test-Submission-SAVED_POST': {'status': 'failed', 'attempts': MAX_ITEM_FAILURES},
+            'live2-test-Comment-UPVOTE_COMMENT': saved,  # upvoted, so the saved copy is still missing
+        }
+        archive = Mock()
+        archive.fetch_posts.return_value = archive.fetch_comments.return_value = {}
+
+        for reddit in (None, Mock(info=Mock(return_value=[]))):
+            with self.subTest(api=reddit is not None), \
+                    patch('utils.gdpr_processor._load_from_reddit', return_value=None):
+                log = dict(file_log)
+                stats = process_gdpr_export(reddit, SaveContext(self.save_directory, set(), log, set()),
+                                            archive_client=archive, archive_fallback=archive)
+                self.assertEqual(stats.skipped, 3)
+                self.assertEqual(set(log) - set(file_log), {
+                    'GDPR_POST_failed1', 'GDPR_POST_new1', 'GDPR_COMMENT_live1', 'GDPR_COMMENT_live2'})
+
+    def test_entries_from_before_the_category_key_count_as_saved(self):
+        self._write_export_rows('saved_posts.csv', ['old1', 'old2'])
+        file_log = {
+            'old1-python': {'file_path': 'python/SAVED_POST_old1.md'},
+            'old2-python-Submission': {'file_path': 'python/SAVED_POST_old2.md'},
+        }
+        stats = process_gdpr_export(None, SaveContext(self.save_directory, set(), file_log, set()), Mock(), Mock())
+        self.assertEqual((stats.skipped, stats.processed), (2, 0))
+
+    def test_dir_check_imports_a_logged_item_whose_file_is_gone(self):
+        self._write_export_rows('saved_posts.csv', ['gone1', 'kept1'])
+        kept = Path(self.save_directory) / 'python' / 'SAVED_POST_kept1.md'
+        kept.parent.mkdir()
+        kept.write_text('kept', encoding='utf-8')
+        file_log = {f'{i}-python-Submission-SAVED_POST': {'file_path': f'python/SAVED_POST_{i}.md'}
+                    for i in ('gone1', 'kept1')}
+        settings = configparser.ConfigParser()
+        settings.read_string('[Settings]\ncheck_type = dir\n')
+        archive = Mock(fetch_posts=Mock(return_value={}))
+        with patch('utils.gdpr_processor.load_settings', return_value=settings):
+            stats = process_gdpr_export(None, SaveContext(self.save_directory, set(), file_log, set()),
+                                        archive, archive)
+        self.assertEqual((stats.skipped, stats.processed), (1, 1))
+        self.assertIn('GDPR_POST_gone1', file_log)
+
+    def test_archived_text_is_kept_when_only_the_log_is_local(self):
+        # A coordinated run downloads file_log.json, never the markdown files.
+        self._write_export_rows('saved_posts.csv', ['post1', 'post2'])
+        file_log = {
+            'GDPR_POST_post1': {'file_path': 'r_x/GDPR_POST_post1.md', 'archive_enriched': True},
+            'GDPR_POST_post2': {'file_path': 'r_x/GDPR_POST_post2.md', 'archive_enriched': False},
+        }
+        archive = Mock(fetch_posts=Mock(return_value={
+            i: {'title': 'T', 'selftext': '[removed]'} for i in ('post1', 'post2')}))
+        stats = process_gdpr_export(None, SaveContext(self.save_directory, set(), file_log, set()), archive, archive)
+        self.assertEqual((stats.skipped, stats.processed), (1, 1))
+        self.assertEqual(list(Path(self.save_directory).rglob('GDPR_POST_post1.md')), [])
+
     def test_archive_id_treats_missing_values_as_empty(self):
         # With pandas removed, empty CSV cells arrive as '' (not NaN); _archive_id
         # must still normalize missing ids to '' and strip the t1_/t3_ prefixes.
