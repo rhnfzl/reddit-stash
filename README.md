@@ -15,7 +15,7 @@ Reddit Stash turns your Reddit saves into Markdown files you can keep locally or
 
 > **Reddit is retiring its public Data API.** New requests closed on October 31, 2026. Reddit plans to start removing access on January 12, 2027. Remaining public access is scheduled to end in March 2027. [Reddit's migration update](https://www.reddit.com/r/redditdev/comments/1xulk8k/data_api_migration_reminder_register_your_apps/)
 >
-> **If you run live backups, [contact Reddit or register your app](#keeping-api-access-until-march-2027) before January 12.**
+> **If you run live backups, [request your Reddit data now](#keeping-api-access-until-march-2027).** Reddit's registration form does not accept your own account as the app, so your access may end from January 12.
 
 [Reddit Stash Insights](https://github.com/rhnfzl/reddit-stash-insights) adds search and chat to an existing archive.
 
@@ -2304,18 +2304,19 @@ Reddit plans to start removing access on January 12, 2027, for apps and users wh
 
 [Reddit's registration form](https://developers.reddit.com/app-registration) expects two accounts: the human account you log in with, and a separate bot account. It rejects your own account with "You can't register your own account as an app". Reddit Stash signs in as the account that owns your saved items, so for most users the form does not work.
 
-If the form rejects your account:
+If the form rejects your account, there is no confirmed way to register it, so plan for access to end from January 12, 2027:
 
-1. Before January 12, 2027, write to Reddit through its [developer support form](https://support.reddithelp.com/hc/en-us/requests/new?ticket_form_id=14868593862164). Reddit says it starts with apps and users that have neither registered nor engaged with its Developer Platform team, but it does not promise that a message keeps your access.
-2. Give the client ID you use as `REDDIT_CLIENT_ID`. Say that it is a private, read-only backup of your own saved, posted, and upvoted items, and ask how to register it.
-3. Do not register a new bot account in its place. It cannot read your saved items, and Reddit no longer accepts requests for new API access.
+- [Request your Reddit data](https://support.reddithelp.com/hc/en-us/articles/360043048352-How-do-I-get-a-copy-of-my-Reddit-data-and-information) now. Reddit says preparation can take up to 30 days.
+- Do not use Reddit's Data Access Request form. As of December 23, 2026, it offers only researcher and enterprise or commercial developer roles.
+- Do not register a new bot account in its place. It cannot read your saved items, and Reddit no longer accepts requests for new API access.
+- You can ask in [r/redditdev](https://www.reddit.com/r/redditdev/), where Reddit posts its API updates. An answer is not guaranteed, and asking may not keep your access.
 
 If your Reddit app does belong to a separate bot account, register that account. Reddit shows a public "App" label on registered accounts.
 
-Neither step extends access past March 2027. Until your access ends:
+Registration does not extend access past March 2027. Until your access ends:
 
 - Keep live backups running. They save the full text and media, which an export does not contain.
-- [Request your Reddit data](https://support.reddithelp.com/hc/en-us/articles/360043048352-How-do-I-get-a-copy-of-my-Reddit-data-and-information) and import it while your credentials still work. Reddit's listings stop at about 1,000 items each, and the export has no such limit.
+- If your data export arrives in time, import it while your credentials still work. Reddit's listings stop at about 1,000 items each, and the export has no such limit.
 
 If your credentials stop working, switch to [GDPR-only mode](#gdpr-only-mode-no-api-credentials-needed) and clear the old credentials from your settings and environment.
 
