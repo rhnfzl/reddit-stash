@@ -37,13 +37,6 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-          cache: 'pip'
-          cache-dependency-path: |
-            requirements.txt
-            requirements-minimal.txt
-            requirements-dropbox.txt
-            requirements-s3.txt
-            constraints.txt
 
       - name: Install dependencies
         env:
@@ -51,11 +44,13 @@ jobs:
           PIP_NO_WARN_SCRIPT_LOCATION: 1
           PIP_ROOT_USER_ACTION: ignore
         run: |
-          # The weekly run takes the latest releases as an early warning; the rest test the pins.
+          # The weekly run takes the latest releases as an early warning, with pip because that is
+          # what users run. The rest install the exact pins, where uv gets the same versions faster.
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             pip install -r requirements.txt -r requirements-dropbox.txt -r requirements-s3.txt
           else
-            pip install -r requirements.txt -r requirements-dropbox.txt -r requirements-s3.txt -c constraints.txt
+            pip install uv==0.14.0
+            uv pip install --system -r requirements.txt -r requirements-dropbox.txt -r requirements-s3.txt -c constraints.txt
           fi
 
       - name: Validate Python environment
@@ -121,18 +116,15 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-          cache: 'pip'
-          cache-dependency-path: |
-            requirements-minimal.txt
-            requirements-dropbox.txt
-            constraints.txt
 
       - name: Install dependencies
         env:
           PIP_DISABLE_PIP_VERSION_CHECK: 1
           PIP_NO_WARN_SCRIPT_LOCATION: 1
           PIP_ROOT_USER_ACTION: ignore
-        run: pip install -r requirements-minimal.txt -r requirements-dropbox.txt -c constraints.txt
+        run: |
+          pip install uv==0.14.0
+          uv pip install --system -r requirements-minimal.txt -r requirements-dropbox.txt -c constraints.txt
 
       - name: Run test suite
         run: python -m unittest discover tests
