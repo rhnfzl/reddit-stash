@@ -3051,8 +3051,9 @@ python -m unittest discover tests
 
 For quick feedback before committing, add `ruff check .` to your local pre-commit hook.
 GitHub Actions runs the full dependency set on Python 3.11 through 3.14 and runs the
-suite again on Python 3.12 with the requests fallback. Pull requests also build the
-Docker image on native amd64 and arm64 runners for each supported Python version.
+suite again on Python 3.12 with the requests fallback. Pull requests that change the
+Dockerfile, the entrypoint or the pinned dependencies also build the Docker image on native
+amd64 and arm64 runners for each supported Python version.
 
 ### Acknowledgement
 - This project was inspired by [reddit-saved-saver](https://github.com/tobiasvl/reddit-saved-saver).

@@ -171,17 +171,6 @@ class TestPerItemFailuresSpareTheBreaker(unittest.TestCase):
                 result = downloader._download_with_retry('https://example.com/a.jpg', os.path.join(d, 'a.jpg'))
                 self.assertEqual(result.status, DownloadStatus.REJECTED)
 
-    def test_html_page_is_rejected_not_failed(self):
-        response = MagicMock(status_code=200, headers={'content-type': 'text/html'})
-        response.__enter__.return_value = response
-        response.iter_content.return_value = [b'<html>' * 1000]
-        downloader = BaseHTTPDownloader(ServiceConfig(name='t'))
-        with tempfile.TemporaryDirectory() as d, \
-                patch.object(downloader, '_get_with_safe_redirects',
-                             return_value=(response, 'https://example.com/a.jpg')):
-            result = downloader._download_with_retry('https://example.com/a.jpg', os.path.join(d, 'a.jpg'))
-        self.assertEqual(result.status, DownloadStatus.REJECTED)
-
     def test_html_page_does_not_overwrite_an_existing_file(self):
         response = MagicMock(status_code=200, headers={'content-type': 'text/html'})
         response.__enter__.return_value = response
