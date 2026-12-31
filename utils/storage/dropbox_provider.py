@@ -174,7 +174,7 @@ class DropboxStorageProvider(StorageProviderProtocol):
                 for entry in result.entries:
                     if isinstance(entry, FileMetadata):
                         result_list.append(StorageFileInfo(
-                            remote_path=entry.path_lower,
+                            remote_path=entry.path_display,
                             content_hash=entry.content_hash,  # Dropbox hash, not BLAKE3
                             size_bytes=entry.size,
                         ))
@@ -200,7 +200,7 @@ class DropboxStorageProvider(StorageProviderProtocol):
             raise
         if isinstance(meta, FileMetadata):
             return StorageFileInfo(
-                remote_path=meta.path_lower,
+                remote_path=meta.path_display,
                 content_hash=meta.content_hash,
                 size_bytes=meta.size,
             )
@@ -300,7 +300,9 @@ class DropboxStorageProvider(StorageProviderProtocol):
     def _remote_hashes(self, remote_directory: str) -> dict[str, str | None]:
         """Dropbox hash per remote path, empty when the listing fails."""
         try:
-            return {info.remote_path: info.content_hash for info in self.list_files(remote_directory)}
+            # Keys are lowercased because Dropbox paths are case-insensitive and
+            # upload_directory looks files up by dbx_path.lower().
+            return {info.remote_path.lower(): info.content_hash for info in self.list_files(remote_directory)}
         except StorageError as err:
             # Hashes only skip unchanged files; uploading everything is still correct.
             logger.warning(f"{err} -- uploading all files without change detection.")
