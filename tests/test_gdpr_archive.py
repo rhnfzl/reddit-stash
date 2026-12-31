@@ -111,6 +111,16 @@ class TestGdprArchiveEnrichment(unittest.TestCase):
         self.assertIn('Archived post body', post_file.read_text(encoding='utf-8'))
         self.assertIn('Archived comment body', comment_file.read_text(encoding='utf-8'))
 
+    def test_archived_link_post_keeps_the_url_it_points_to(self):
+        link = _csv_only_post_markdown('p1', 'https://www.reddit.com/comments/p1', {
+            'title': 'A picture', 'selftext': '', 'url': 'https://i.redd.it/pic.png'})
+        self.assertIn('**Link:** [https://i.redd.it/pic.png](https://i.redd.it/pic.png)', link)
+
+        # A text post's url is its own Reddit page, which the file already links.
+        text = _csv_only_post_markdown('p1', 'https://www.reddit.com/comments/p1', {
+            'title': 'A question', 'selftext': 'Body', 'url': 'https://www.reddit.com/r/a/comments/p1/a_question/'})
+        self.assertNotIn('**Link:**', text)
+
     def test_pullpush_fallback_enriches_records_missing_from_arctic_shift(self):
         self._write_export('saved_posts.csv', [
             {'id': 'post123', 'permalink': '/r/python/comments/post123/example/'},

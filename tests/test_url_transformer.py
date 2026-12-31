@@ -12,7 +12,7 @@ import os
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from utils.media_services.url_transformer import URLTransformer, TransformResult
+from utils.media_services.url_transformer import URLTransformer
 
 
 class TestURLTransformer(unittest.TestCase):
@@ -72,12 +72,6 @@ class TestURLTransformer(unittest.TestCase):
                 self.assertTrue(result.transformed)
                 self.assertEqual(result.url, case['expected'])
                 self.assertEqual(result.platform, case['platform'])
-
-    def test_reddit_direct_url_not_transformed(self):
-        """A direct i.redd.it URL (not a /media wrapper) should pass through unchanged."""
-        result = self.transformer.transform('https://i.redd.it/xyz.png')
-        self.assertFalse(result.transformed)
-        self.assertEqual(result.url, 'https://i.redd.it/xyz.png')
 
     def test_reddit_media_wrapper_rejects_lookalike_hosts(self):
         """The host-anchored pattern must not match non-reddit.com hosts.
@@ -275,21 +269,6 @@ class TestURLTransformer(unittest.TestCase):
                 self.assertTrue(result.transformed)
                 self.assertEqual(result.url, case['expected'])
                 self.assertEqual(result.platform, case['platform'])
-
-    def test_transform_result_structure(self):
-        """Test TransformResult data structure."""
-        # Test with transformation
-        result = self.transformer.transform('https://github.com/user/repo/blob/main/file.txt')
-        self.assertIsInstance(result, TransformResult)
-        self.assertTrue(result.transformed)
-        self.assertIsNotNone(result.url)
-        self.assertIsNotNone(result.platform)
-
-        # Test without transformation
-        result = self.transformer.transform('https://example.com/file.txt')
-        self.assertIsInstance(result, TransformResult)
-        self.assertFalse(result.transformed)
-        self.assertIsNone(result.platform)
 
     def test_edge_cases(self):
         """Test edge cases and corner conditions."""

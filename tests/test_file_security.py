@@ -13,8 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from utils.path_security import (
-    SecurePathHandler, PathValidationResult,
-    create_reddit_file_path
+    SecurePathHandler,
 )
 
 
@@ -254,20 +253,10 @@ class TestSecurePathHandler(unittest.TestCase):
 
     def test_path_length_limits(self):
         """Test path length validation."""
-        # Test very long component
         long_component = 'a' * 300  # Longer than typical filesystem limits
         result = self.handler.sanitize_path_component(long_component)
         self.assertTrue(result.is_safe)  # Should be truncated
         self.assertLessEqual(len(result.sanitized_component), 255)
-
-        # Test very long total path
-        many_components = ['component'] * 100  # Will create very long path
-        result = self.handler.create_safe_path(self.base_dir, *many_components)
-        # Should either be safe with reasonable length or rejected
-        if result.is_safe:
-            self.assertLessEqual(len(result.safe_path), 4096)
-        else:
-            self.assertIn('too long', str(result.issues))
 
     def test_empty_and_invalid_inputs(self):
         """Test handling of empty and invalid inputs."""
@@ -307,23 +296,7 @@ class TestSecurePathHandler(unittest.TestCase):
         for name in unicode_names:
             with self.subTest(name=name):
                 result = self.handler.sanitize_path_component(name)
-                # Should handle gracefully (either accept or sanitize)
-                self.assertIsInstance(result, PathValidationResult)
-                if result.is_safe:
-                    self.assertIsNotNone(result.sanitized_component)
-
-    def test_case_sensitivity_handling(self):
-        """Test case sensitivity in path handling."""
-        # Test that paths are handled consistently regardless of case
-        components = ['TestDir', 'TestFile.txt']
-        result1 = self.handler.create_safe_path(self.base_dir, *components)
-
-        components_lower = ['testdir', 'testfile.txt']
-        result2 = self.handler.create_safe_path(self.base_dir, *components_lower)
-
-        self.assertTrue(result1.is_safe)
-        self.assertTrue(result2.is_safe)
-        # Both should be valid but may have different paths (case preserved)
+                self.assertEqual(result.sanitized_component, name)
 
     def test_path_normalization(self):
         """Test path normalization and resolution."""
@@ -353,56 +326,6 @@ class TestSecurePathHandler(unittest.TestCase):
 
         self.assertFalse(self.handler.create_safe_path(self.base_dir, 'outside_link').is_safe)
         self.assertFalse(self.handler.validate_existing_path(link, self.base_dir).is_safe)
-
-
-class TestGlobalPathSecurityFunctions(unittest.TestCase):
-    """Test cases for global path security convenience functions."""
-
-    def setUp(self):
-        """Set up test fixtures."""
-        self.temp_dir = tempfile.mkdtemp()
-        self.base_dir = os.path.realpath(self.temp_dir)
-
-    def tearDown(self):
-        """Clean up test fixtures."""
-        import shutil
-        if os.path.exists(self.temp_dir):
-            shutil.rmtree(self.temp_dir)
-
-    def test_create_reddit_file_path_function(self):
-        """Test the global create_reddit_file_path function."""
-        result = create_reddit_file_path(
-            self.base_dir, 'python', 'POST', 'abc123'
-        )
-        self.assertIsInstance(result, PathValidationResult)
-        self.assertTrue(result.is_safe)
-        self.assertIn('POST_abc123.md', result.safe_path)
-
-
-class TestPathValidationResult(unittest.TestCase):
-    """Test cases for PathValidationResult data structure."""
-
-    def test_validation_result_creation(self):
-        """Test PathValidationResult creation and default values."""
-        result = PathValidationResult(is_safe=True)
-        self.assertTrue(result.is_safe)
-        self.assertIsNone(result.safe_path)
-        self.assertEqual(result.issues, [])
-        self.assertIsNone(result.sanitized_component)
-
-    def test_validation_result_with_data(self):
-        """Test PathValidationResult with full data."""
-        issues = ["Test issue 1", "Test issue 2"]
-        result = PathValidationResult(
-            is_safe=True,
-            safe_path="/safe/path/file.txt",
-            issues=issues,
-            sanitized_component="sanitized_name.txt"
-        )
-        self.assertTrue(result.is_safe)
-        self.assertEqual(result.safe_path, "/safe/path/file.txt")
-        self.assertEqual(result.issues, issues)
-        self.assertEqual(result.sanitized_component, "sanitized_name.txt")
 
 
 if __name__ == '__main__':

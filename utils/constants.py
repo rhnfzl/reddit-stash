@@ -8,6 +8,7 @@ Numeric limits, timeouts and sizes shared across the application.
 BYTES_PER_MB = 1024 * 1024
 
 LOG_FILE_NAME = "file_log.json"  # the dedup log, in the save directory and at the storage root
+GDPR_DIR_NAME = "gdpr_data"  # the export CSVs, in the save directory
 DOWNLOAD_CHUNK_SIZE = 65536  # 64KB chunks for streaming downloads
 DEFAULT_TIMEOUT_SECONDS = 30
 DEFAULT_CONNECT_TIMEOUT = 5.0

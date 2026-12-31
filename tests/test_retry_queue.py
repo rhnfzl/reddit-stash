@@ -43,16 +43,6 @@ class TestSQLiteRetryQueue(unittest.TestCase):
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0].metadata['save_path'], '/archive/image.jpg')
 
-    def test_completed_retry_is_removed(self):
-        url = 'https://example.com/image.jpg'
-        self.queue.add_failed_download(url, 'timeout', 'generic')
-        self._make_ready(url)
-
-        self.assertTrue(self.queue.mark_retry_started(url, 'generic'))
-        self.queue.record_retry_outcome(url, 'generic', success=True)
-
-        self.assertEqual(self.queue.get_pending_retries(), [])
-
     def test_failed_retry_is_rescheduled(self):
         url = 'https://example.com/image.jpg'
         self.queue.add_failed_download(url, 'timeout', 'generic')

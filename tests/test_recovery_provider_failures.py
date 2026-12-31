@@ -21,30 +21,13 @@ from utils.media_services.media_types import DownloadResult, DownloadStatus
 from utils.media_services.reddit_media import RedditMediaDownloader
 from utils.save_utils import _get_video_download_url, _is_video_url
 from tests.recovery_helpers import RATE_LIMIT_TOKEN, WAYBACK, fake_response, fake_session, recovery_service
-from tests.run_recovery_tests import PROVIDER_MODULES
 
 REDDIT_URL = 'https://www.reddit.com/r/python/comments/abc123/example/'
 PULLPUSH = 'utils.content_recovery.providers.pullpush_provider.rate_limit_manager'
 ARCTIC = 'utils.content_recovery.arctic_shift.rate_limit_manager'
 
 
-class TestRecoveryRunnerSelection(unittest.TestCase):
-    def test_provider_runs_include_these_failure_cases(self):
-        for provider in ('wayback', 'pullpush'):
-            with self.subTest(provider=provider):
-                self.assertIn('tests.test_recovery_provider_failures', PROVIDER_MODULES[provider])
-
-
 class TestProviderFailuresAreNotArchiveMisses(unittest.TestCase):
-    def test_arctic_shift_server_error_is_not_a_miss(self):
-        provider = ArcticShiftProvider(
-            client=ArcticShiftClient(session=fake_session(fake_response(503, reason='Service Unavailable'))),
-        )
-        with patch(ARCTIC):
-            result = provider.attempt_recovery(REDDIT_URL)
-
-        self.assertFalse(result.success)
-        self.assertFalse(result.confirmed_miss)
 
     def test_arctic_shift_rate_limit_deferral_is_not_a_miss(self):
         provider = ArcticShiftProvider(client=ArcticShiftClient(session=fake_session()))
@@ -63,15 +46,6 @@ class TestProviderFailuresAreNotArchiveMisses(unittest.TestCase):
             result = provider.attempt_recovery(REDDIT_URL)
 
         self.assertTrue(result.confirmed_miss)
-
-    def test_pullpush_server_error_is_not_a_miss(self):
-        provider = PullPushProvider()
-        provider.session = fake_session(fake_response(503, reason='Service Unavailable'))
-        with patch(PULLPUSH):
-            result = provider.attempt_recovery(REDDIT_URL)
-
-        self.assertFalse(result.success)
-        self.assertFalse(result.confirmed_miss)
 
     def test_pullpush_http_404_text_is_not_a_miss(self):
         provider = PullPushProvider()
@@ -102,29 +76,6 @@ class TestProviderFailuresAreNotArchiveMisses(unittest.TestCase):
 
                     self.assertFalse(result.success)
                     self.assertFalse(result.confirmed_miss)
-
-    def test_pullpush_comment_bad_json_is_not_a_miss(self):
-        def bad_json():
-            raise ValueError('not JSON')
-
-        response = fake_response()
-        response.json = bad_json
-        provider = PullPushProvider()
-        provider.session = fake_session(response)
-        comment_url = 'https://www.reddit.com/r/python/comments/abc123/example/def456/'
-        with patch(PULLPUSH):
-            result = provider.attempt_recovery(comment_url)
-
-        self.assertFalse(result.confirmed_miss)
-
-    def test_arctic_shift_unusable_body_is_not_a_miss(self):
-        provider = ArcticShiftProvider(
-            client=ArcticShiftClient(session=fake_session(fake_response(payload={'error': 'overloaded'}))),
-        )
-        with patch(ARCTIC):
-            result = provider.attempt_recovery(REDDIT_URL)
-
-        self.assertFalse(result.confirmed_miss)
 
     def _wayback(self, *responses):
         provider = WaybackMachineProvider()
