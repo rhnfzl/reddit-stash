@@ -45,11 +45,28 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # The merge commit and its first parent, main, to see what the PR changes.
+          fetch-depth: 2
+
+      # Application code is only copied into the image, so only these files can break the build.
+      # The steps are skipped, not the job, because main requires every matrix check to report.
+      # A failed comparison builds the image.
+      - name: Check whether the Docker build changes
+        id: inputs
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- Dockerfile .dockerignore docker-entrypoint.sh \
+            'requirements*.txt' constraints.txt .github/workflows/docker-publish.yml; then
+            echo "No Docker build input changed, so the image build is skipped."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Docker Buildx
+        if: steps.inputs.outputs.changed == 'true'
         uses: docker/setup-buildx-action@v4
 
       - name: Build Docker image
+        if: steps.inputs.outputs.changed == 'true'
         uses: docker/build-push-action@v7
         with:
           context: .
