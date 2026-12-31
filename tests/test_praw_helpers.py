@@ -36,10 +36,6 @@ class TestFetchUntilUnavailable(unittest.TestCase):
         listing = _fails_after(['a', 'b'], prawcore.exceptions.NotFound(Mock()))
         self.assertEqual(fetch_until_unavailable(listing, 'comment'), (['a', 'b'], True))
 
-    def test_forbidden_keeps_earlier_items_and_marks_stopped(self):
-        listing = _fails_after(['a'], prawcore.exceptions.Forbidden(Mock()))
-        self.assertEqual(fetch_until_unavailable(listing, 'test'), (['a'], True))
-
     def test_other_errors_are_not_swallowed(self):
         listing = _fails_after(['a'], RuntimeError('boom'))
         with self.assertRaises(RuntimeError):

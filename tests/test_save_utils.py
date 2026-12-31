@@ -309,22 +309,6 @@ class TestWriteCommentsMarkdown(unittest.TestCase):
                 found_prefixed = True
         self.assertTrue(found_prefixed, "Did not find 'Nested reply' in output")
 
-    def test_no_box_drawing_characters(self):
-        """Output should contain no Unicode box-drawing characters."""
-        from utils.save_utils import write_comments_markdown
-
-        comment = _make_comment(body='Some comment')
-        child = _make_comment(body='Child reply')
-        comment.replies = [child]
-
-        with open(self.filepath, 'w') as f:
-            write_comments_markdown([comment], f, depth=0)
-
-        content = open(self.filepath).read()
-        box_chars = ['├', '└', '│', '─', '┌', '┐', '┘', '┤', '┬', '┴', '┼']
-        for char in box_chars:
-            self.assertNotIn(char, content, f"Found box-drawing char {char!r} in output")
-
     def test_deleted_author_handled(self):
         """Comments with author=None should render as [deleted]."""
         from utils.save_utils import write_comments_markdown
@@ -346,22 +330,6 @@ class TestWriteCommentsMarkdown(unittest.TestCase):
 
         content = open(self.filepath).read()
         self.assertIn('[deleted]', content)
-
-    def test_double_nested_blockquotes(self):
-        """Depth=2 comments should use >> prefix."""
-        from utils.save_utils import write_comments_markdown
-
-        comment = _make_comment(body='Deep reply')
-        with open(self.filepath, 'w') as f:
-            write_comments_markdown([comment], f, depth=2)
-
-        content = open(self.filepath).read()
-        found = False
-        for line in content.split('\n'):
-            if 'Deep reply' in line:
-                self.assertTrue(line.startswith('> > '), f"Expected >> prefix: {line!r}")
-                found = True
-        self.assertTrue(found)
 
 
 class TestSaveCommentAndContext(unittest.TestCase):

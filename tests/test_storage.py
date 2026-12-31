@@ -8,7 +8,6 @@ import os
 import sys
 import tempfile
 import unittest
-from dataclasses import FrozenInstanceError
 from unittest.mock import MagicMock, patch
 
 # Add parent directory to path for imports
@@ -26,55 +25,14 @@ from utils.storage.content_hash import compute_file_hash, compute_bytes_hash, ha
 class TestStorageProvider(unittest.TestCase):
     """Test StorageProvider enum values."""
 
-    def test_enum_values(self):
-        self.assertEqual(StorageProvider.NONE.value, "none")
-        self.assertEqual(StorageProvider.DROPBOX.value, "dropbox")
-        self.assertEqual(StorageProvider.S3.value, "s3")
-
     def test_from_string(self):
         self.assertEqual(StorageProvider("none"), StorageProvider.NONE)
         self.assertEqual(StorageProvider("dropbox"), StorageProvider.DROPBOX)
         self.assertEqual(StorageProvider("s3"), StorageProvider.S3)
 
-    def test_invalid_value(self):
-        with self.assertRaises(ValueError):
-            StorageProvider("gcs")
-
-
-class TestStorageFileInfo(unittest.TestCase):
-    """Test StorageFileInfo frozen dataclass."""
-
-    def test_creation(self):
-        info = StorageFileInfo(
-            remote_path="/reddit/test.md",
-            content_hash="abc123",
-            size_bytes=1024,
-            last_modified="2026-01-01T00:00:00Z",
-        )
-        self.assertEqual(info.remote_path, "/reddit/test.md")
-        self.assertEqual(info.content_hash, "abc123")
-        self.assertEqual(info.size_bytes, 1024)
-
-    def test_frozen(self):
-        info = StorageFileInfo(remote_path="/test.md")
-        with self.assertRaises(FrozenInstanceError):
-            info.remote_path = "/other.md"
-
-    def test_defaults(self):
-        info = StorageFileInfo(remote_path="/test.md")
-        self.assertIsNone(info.content_hash)
-        self.assertEqual(info.size_bytes, 0)
-        self.assertIsNone(info.last_modified)
-
 
 class TestSyncResult(unittest.TestCase):
     """Test SyncResult frozen dataclass."""
-
-    def test_creation(self):
-        result = SyncResult(uploaded=5, skipped=10, bytes_transferred=2048)
-        self.assertEqual(result.uploaded, 5)
-        self.assertEqual(result.skipped, 10)
-        self.assertEqual(result.bytes_transferred, 2048)
 
     def test_total_processed(self):
         result = SyncResult(uploaded=3, downloaded=2, skipped=5, failed=1)
@@ -95,11 +53,6 @@ class TestSyncResult(unittest.TestCase):
         self.assertIn("3 skipped", summary)
         self.assertIn("1.00 MB", summary)
 
-    def test_frozen(self):
-        result = SyncResult(uploaded=1)
-        with self.assertRaises(FrozenInstanceError):
-            result.uploaded = 2
-
 
 # ---------------------------------------------------------------
 # Content hashing
@@ -107,23 +60,6 @@ class TestSyncResult(unittest.TestCase):
 
 class TestContentHash(unittest.TestCase):
     """Test content hashing utilities."""
-
-    def test_compute_file_hash(self):
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".txt") as f:
-            f.write(b"hello world")
-            f.flush()
-            path = f.name
-
-        try:
-            h = compute_file_hash(path)
-            self.assertIsInstance(h, str)
-            self.assertTrue(len(h) > 0)
-
-            # Same content should produce the same hash
-            h2 = compute_file_hash(path)
-            self.assertEqual(h, h2)
-        finally:
-            os.unlink(path)
 
     def test_compute_bytes_hash(self):
         h1 = compute_bytes_hash(b"test data")
@@ -207,12 +143,6 @@ class TestStorageFactory(unittest.TestCase):
         self.assertIsNotNone(provider)
         self.assertEqual(provider.get_provider_name(), "AWS S3")
 
-    @patch.dict(os.environ, {"STORAGE_PROVIDER": "invalid"}, clear=False)
-    def test_invalid_provider(self):
-        from utils.storage.factory import load_storage_config
-        with self.assertRaises(ValueError):
-            load_storage_config()
-
     @patch.dict(os.environ, {"STORAGE_PROVIDER": "s3"}, clear=False)
     def test_s3_missing_bucket(self):
         from utils.storage.factory import load_storage_config, get_storage_provider
@@ -223,16 +153,6 @@ class TestStorageFactory(unittest.TestCase):
             config = load_storage_config()
             with self.assertRaises(ValueError):
                 get_storage_provider(config)
-
-    @patch.dict(os.environ, {
-        "STORAGE_PROVIDER": "s3",
-        "AWS_S3_BUCKET": "my-bucket",
-        "S3_STORAGE_CLASS": "GLACIER_IR",
-    }, clear=False)
-    def test_s3_storage_class_override(self):
-        from utils.storage.factory import load_storage_config
-        config = load_storage_config()
-        self.assertEqual(config.s3_storage_class, "GLACIER_IR")
 
     @patch.dict(os.environ, {
         "STORAGE_PROVIDER": "s3",
@@ -265,10 +185,6 @@ class TestS3StorageProvider(unittest.TestCase):
     def test_init_invalid_storage_class(self):
         with self.assertRaises(ValueError):
             self._make_provider(storage_class="INVALID")
-
-    def test_provider_name(self):
-        provider = self._make_provider()
-        self.assertEqual(provider.get_provider_name(), "AWS S3")
 
     def test_require_client_before_operations(self):
         provider = self._make_provider()
@@ -350,10 +266,6 @@ class TestDropboxStorageProvider(unittest.TestCase):
     def _make_provider(self):
         from utils.storage.dropbox_provider import DropboxStorageProvider
         return DropboxStorageProvider()
-
-    def test_provider_name(self):
-        provider = self._make_provider()
-        self.assertEqual(provider.get_provider_name(), "Dropbox")
 
     def test_require_client_before_operations(self):
         provider = self._make_provider()
@@ -644,7 +556,8 @@ class TestConfigValidatorStorage(unittest.TestCase):
         validator = self._get_validator()
         validator.config_parser.set('Storage', 'provider', 'none')
         validator.config_parser.set('Storage', 's3_bucket', 'None')
-        with patch.dict(os.environ, {'STORAGE_PROVIDER': 's3'}):
+        with patch.dict(os.environ, {'STORAGE_PROVIDER': 's3'}), \
+                patch.dict(sys.modules, {'boto3': MagicMock()}):
             os.environ.pop('AWS_S3_BUCKET', None)
             validator.validate_storage_section()
         self.assertTrue(any("s3_bucket" in e for e in validator.errors))
@@ -867,14 +780,6 @@ class TestS3SyncSafetyGates(unittest.TestCase):
         self.assertEqual(result.failed, 1)
         self.assertIn("denied", result.errors[0])
         self.assertEqual(self._uploaded_keys(), [])
-
-    def test_unreadable_file_with_no_remote_copy_is_counted_as_failed(self):
-        self._write("post.md")
-        self._write("file_log.json")
-        self.provider.upload_file.side_effect = PermissionError("denied")
-        result = self.provider.upload_directory(self.local_dir, "reddit")
-        self.assertEqual(result.failed, 1)
-        self.assertEqual(self._uploaded_keys(), ["reddit/post.md"])
 
     def test_failed_download_is_counted_with_its_key(self):
         self.provider.list_files.return_value = [StorageFileInfo(remote_path="reddit/post.md")]

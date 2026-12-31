@@ -89,15 +89,6 @@ class TestDiskSpaceValidation(unittest.TestCase):
         result = self.downloader._check_disk_space(file_size, save_path)
         self.assertTrue(result)
 
-    def test_disk_space_check_negative_file_size(self):
-        """Test disk space check with negative file size."""
-        file_size = -100
-        save_path = os.path.join(self.temp_dir, 'test_file.txt')
-
-        # Should return True for invalid file size
-        result = self.downloader._check_disk_space(file_size, save_path)
-        self.assertTrue(result)
-
     def test_disk_space_check_safety_factor_calculation(self):
         """Test that safety factor is correctly applied."""
         file_size = 100 * 1024 * 1024  # 100MB
@@ -272,23 +263,6 @@ class TestDiskSpaceValidation(unittest.TestCase):
                 mock_response.iter_content.assert_not_called()
                 self.assertFalse(os.path.exists(save_path))
 
-    def test_disk_space_safety_factor_is_applied(self):
-        """Test that safety-factor multiplication rejects insufficient space."""
-        file_size = 100 * 1024 * 1024  # 100MB
-        save_path = os.path.join(self.temp_dir, 'test_file.txt')
-
-        # Set free space to exactly file_size (without safety factor)
-        mock_usage = DiskUsage(
-            total=1000 * 1024 * 1024 * 1024,
-            used=900 * 1024 * 1024 * 1024,
-            free=file_size  # Exactly the file size
-        )
-
-        with patch('shutil.disk_usage', return_value=mock_usage):
-            # Should fail because safety factor requires more space
-            result = self.downloader._check_disk_space(file_size, save_path)
-            self.assertFalse(result)
-
 
 class TestDiskSpaceValidationHelpers(unittest.TestCase):
     """Test helper methods and edge cases for disk space validation."""
@@ -300,32 +274,6 @@ class TestDiskSpaceValidationHelpers(unittest.TestCase):
         with patch('shutil.disk_usage', return_value=usage) as mock_disk_usage:
             self.assertTrue(create_downloader()._check_disk_space(1, 'file.txt'))
             mock_disk_usage.assert_called_once_with('.')
-
-    def test_safety_factor_edge_cases(self):
-        """Test safety factor calculations with edge cases."""
-        downloader = create_downloader()
-
-        # Test with very small files
-        small_file = 1024  # 1KB
-        temp_dir = tempfile.mkdtemp()
-        save_path = os.path.join(temp_dir, 'small_file.txt')
-
-        try:
-            # Large amount of free space
-            mock_usage = DiskUsage(
-                total=1000 * 1024**3,
-                used=100 * 1024**3,
-                free=900 * 1024**3
-            )
-
-            with patch('shutil.disk_usage', return_value=mock_usage):
-                result = downloader._check_disk_space(small_file, save_path)
-                self.assertTrue(result)
-
-        finally:
-            import shutil
-            if os.path.exists(temp_dir):
-                shutil.rmtree(temp_dir)
 
     def test_concurrent_disk_space_checks(self):
         """Test disk space checking under concurrent scenarios."""

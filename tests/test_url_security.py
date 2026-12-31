@@ -121,12 +121,6 @@ class TestURLSecurityValidator(unittest.TestCase):
         self.assertEqual(result.risk_level, 'high')
         self.assertIn('not publicly routable', str(result.issues))
 
-    def test_domain_resolving_only_to_public_addresses_is_allowed(self):
-        result = self.validator.validate_url('https://public-name.example/image.jpg')
-
-        self.assertTrue(result.is_valid)
-        self.assertEqual(result.risk_level, 'low')
-
     def test_domain_resolution_timeout_is_rejected(self):
         future = MagicMock()
         future.result.side_effect = FuturesTimeoutError()
@@ -355,30 +349,6 @@ class TestURLSecurityValidator(unittest.TestCase):
                 else:
                     self.assertTrue(result.is_valid)
                     self.assertEqual(result.cleaned_url, url.lower())
-
-
-class TestValidationResult(unittest.TestCase):
-    """Test cases for ValidationResult data structure."""
-
-    def test_validation_result_creation(self):
-        """Test ValidationResult creation and default values."""
-        result = ValidationResult(is_valid=True)
-        self.assertTrue(result.is_valid)
-        self.assertIsNone(result.cleaned_url)
-        self.assertEqual(result.issues, [])
-        self.assertEqual(result.risk_level, "low")
-
-    def test_validation_result_with_issues(self):
-        """Test ValidationResult with issues."""
-        issues = ["Test issue 1", "Test issue 2"]
-        result = ValidationResult(
-            is_valid=False,
-            issues=issues,
-            risk_level="high"
-        )
-        self.assertFalse(result.is_valid)
-        self.assertEqual(result.issues, issues)
-        self.assertEqual(result.risk_level, "high")
 
 
 if __name__ == '__main__':

@@ -9,25 +9,6 @@ from utils.config_validator import ConfigValidationError, ConfigValidator, valid
 from utils.feature_flags import get_media_config
 
 
-class TestRetiredIgnoreTlsErrors(unittest.TestCase):
-    """Existing settings files may still hold the retired ignore_tls_errors key."""
-
-    def _validate_settings(self, value):
-        validator = ConfigValidator()
-        validator.config_parser.read_string(f"[Settings]\nignore_tls_errors = {value}\n")
-        validator.validate_settings_section()
-        return validator
-
-    def test_enabled_key_is_ignored_without_a_security_warning(self):
-        validator = self._validate_settings("true")
-        self.assertEqual(validator.errors, [])
-        self.assertFalse([w for w in validator.warnings if "ignore_tls_errors" in w])
-
-    def test_invalid_value_does_not_fail_validation(self):
-        validator = self._validate_settings("maybe")
-        self.assertEqual(validator.errors, [])
-
-
 class TestValidateAll(SettingsFileTestCase):
     """validate_all on small settings files, as the run's startup check calls it."""
 

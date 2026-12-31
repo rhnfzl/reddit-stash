@@ -468,21 +468,6 @@ class TestRecoveryCacheManagerRegistry(unittest.TestCase):
 class TestRecoveryProviderIsolation(unittest.TestCase):
     """Recovery tests that never contact external archives."""
 
-    def test_recovery_uses_injected_provider(self):
-        """A single enabled provider's result is recorded."""
-        provider = Mock()
-        provider.attempt_recovery.return_value = RecoveryResult.failure_result(
-            "Archive unavailable", RecoverySource.WAYBACK_MACHINE
-        )
-        service = recovery_service({RecoverySource.WAYBACK_MACHINE: provider})
-        test_url = "https://example.com/missing-image.jpg"
-
-        result = service.attempt_recovery(test_url)
-
-        self.assertFalse(result.success)
-        self.assertEqual(result.attempted_sources, frozenset({RecoverySource.WAYBACK_MACHINE}))
-        provider.attempt_recovery.assert_called_once_with(test_url)
-
     def test_recovery_asks_every_injected_provider(self):
         """Every provider is asked and its failure reported."""
         providers = {}

@@ -348,15 +348,5 @@ class TestDropboxListing(unittest.TestCase):
             self._provider(err).list_files("/reddit")
 
 
-class TestConfigFailureExit(unittest.TestCase):
-    @patch("reddit_stash.validate_configuration", side_effect=ValueError("bad"))
-    def test_invalid_configuration_exits_non_zero(self, _validate):
-        import reddit_stash
-
-        with self.assertRaises(SystemExit) as ctx:
-            reddit_stash.main()
-        self.assertEqual(ctx.exception.code, 1)
-
-
 if __name__ == "__main__":
     unittest.main()

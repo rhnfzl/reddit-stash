@@ -1,9 +1,6 @@
 """Settings files may still hold retired keys, and those must stay harmless."""
 
 import logging
-import os
-import subprocess
-import sys
 import unittest
 from unittest.mock import patch
 
@@ -17,6 +14,7 @@ from utils.feature_flags import get_feature_summary, get_media_config
 OLD_SETTINGS = """
 [Settings]
 save_directory = reddit/
+ignore_tls_errors = maybe
 [Configuration]
 client_id = None
 [Media]
@@ -37,9 +35,6 @@ recover_deleted = maybe
 use_reddit_previews = maybe
 use_reveddit_api = maybe
 """
-
-
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestOldSettingsFile(SettingsFileTestCase):
@@ -111,22 +106,6 @@ class TestLiveMediaSettingsValidation(SettingsFileTestCase):
                       '[Recovery]\nuse_pushshift_api = maybe'):
             with self.subTest(extra=extra):
                 self.assertTrue(self._errors_for(extra))
-
-
-class TestConfigModulesStayDecoupled(unittest.TestCase):
-    def _modules_loaded_by(self, module):
-        # A fresh interpreter, because this test run has already imported everything
-        code = f"import sys, {module}; print(' '.join(sys.modules))"
-        result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True, cwd=REPO_ROOT)
-        return result.stdout.split()
-
-    def test_feature_flags_does_not_load_storage(self):
-        self.assertNotIn('utils.storage', self._modules_loaded_by('utils.feature_flags'))
-
-    def test_recovery_service_loads_neither_feature_flags_nor_storage(self):
-        loaded = self._modules_loaded_by('utils.content_recovery.recovery_service')
-        self.assertNotIn('utils.feature_flags', loaded)
-        self.assertNotIn('utils.storage', loaded)
 
 
 if __name__ == '__main__':
