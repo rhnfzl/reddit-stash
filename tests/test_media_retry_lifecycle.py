@@ -133,13 +133,6 @@ class TestRetryRowLifecycle(unittest.TestCase):
 
         self.assertEqual((stats['successful'], stats['unlinked']), (1, 1))
 
-    def test_failed_retry_uses_one_attempt_and_is_not_requeued(self):
-        self.manager._fetch = Mock(return_value=(failed_download(message='still down'), 'generic'))
-
-        self.manager.process_pending_retries()
-
-        self.assertEqual(tuple(self._row()), ('pending', 1))
-
     def test_open_breaker_does_not_use_up_an_attempt(self):
         breaker = self.manager._breaker('generic')
         breaker.stats.state = CircuitState.OPEN

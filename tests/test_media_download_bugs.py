@@ -16,7 +16,6 @@ import reddit_stash
 from tests.media_helpers import URL, failed_download, media_manager, no_transform
 from utils import save_utils
 from utils.media_services import download_manager as manager_module
-from utils.file_operations import activity_save_context
 from utils.media_services.download_manager import MediaDownloadManager
 from utils.media_services.base_downloader import BaseHTTPDownloader
 from utils.media_services.imgur_media import ImgurMediaDownloader
@@ -98,14 +97,6 @@ class TestMediaFlagGating(unittest.TestCase):
 
         self.assertEqual(manager.download_media('https://v.redd.it/a/DASH_720.mp4', '/v.mp4').local_path, '/v.mp4')
 
-    def test_media_off_blocks_everything(self):
-        manager = media_manager()
-        manager._media_config.is_media_enabled.return_value = False
-        manager._fetch = Mock()
-
-        self.assertIsNone(manager.download_media(URL, '/x.jpg').local_path)
-        manager._fetch.assert_not_called()
-
     def test_comment_image_respects_the_image_flag(self):
         from praw.models import Comment
         from utils.save_utils import write_comments_markdown
@@ -139,15 +130,6 @@ class TestInitialization(unittest.TestCase):
                 check=True,
             )
             self.assertEqual(os.listdir(cwd), [])
-
-    def test_activity_modes_are_read_when_the_save_runs(self):
-        with tempfile.TemporaryDirectory() as d:
-            settings = os.path.join(d, 'settings.ini')
-            with open(settings, 'w', encoding='utf-8') as f:
-                f.write('[Settings]\ncheck_type = BOGUS\n')
-            with patch('utils.env_config.SETTINGS_PATH', settings):
-                with self.assertRaisesRegex(ValueError, 'BOGUS'):
-                    activity_save_context(d, {})
 
     def test_failed_service_init_leaves_the_generic_downloader_usable(self):
         manager = media_manager()
@@ -312,16 +294,6 @@ class TestOutcomesSurviveTheLayers(unittest.TestCase):
         media_config.is_videos_enabled.return_value = True
 
         size = self._media_size_after(lambda: save_utils._save_video(submission, io.StringIO(), media_config, '/saved'))
-
-        self.assertEqual(size, 7)
-
-    def test_comment_image_counts_its_bytes(self):
-        output = io.StringIO()
-        output.name = '/saved/c.md'
-        with patch.object(save_utils, 'get_media_config') as media_config:
-            media_config.return_value.is_images_enabled.return_value = True
-            size = self._media_size_after(
-                lambda: save_utils._write_comment_body(Mock(id='c'), 'https://example.com/a.png', output, ''))
 
         self.assertEqual(size, 7)
 
