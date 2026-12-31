@@ -1,5 +1,6 @@
 """Keep the requirements manifests, the pins and the import guards in agreement."""
 
+import json
 import subprocess
 import sys
 import unittest
@@ -31,10 +32,22 @@ def _applies_on_linux(requirement):
     )
 
 
-def _import_fails_without(blocked, module):
-    code = f"import sys; sys.modules[{blocked!r}] = None; import {module}"
-    result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True, text=True)
-    return result.returncode != 0
+# One fresh interpreter for every case: starting Python and importing the app is the slow part.
+_IMPORT_PROBE = """
+import importlib, json, sys
+importable = []
+for blocked, module in json.loads(sys.argv[1]):
+    for name in [name for name in sys.modules if name.split('.')[0] == 'utils']:
+        del sys.modules[name]
+    sys.modules[blocked] = None
+    try:
+        importlib.import_module(module)
+        importable.append(blocked)
+    except ImportError:
+        pass
+    del sys.modules[blocked]
+print(json.dumps(importable))
+"""
 
 
 class TestManifests(unittest.TestCase):
@@ -73,19 +86,18 @@ class TestManifests(unittest.TestCase):
 
 
 class TestImportGuards(unittest.TestCase):
-    def test_missing_required_library_fails_at_import(self):
+    def test_only_curl_cffi_is_optional(self):
         # A silent fallback would lose retries or image checks, or change the stored digest.
-        for blocked, module in (
+        cases = [
             ('blake3', 'utils.storage.content_hash'),
             ('blake3', 'utils.media_services.base_downloader'),
             ('tenacity', 'utils.media_services.base_downloader'),
             ('PIL', 'utils.media_services.base_downloader'),
-        ):
-            with self.subTest(blocked=blocked, module=module):
-                self.assertTrue(_import_fails_without(blocked, module))
-
-    def test_curl_cffi_stays_optional(self):
-        self.assertFalse(_import_fails_without('curl_cffi', 'utils.media_services.base_downloader'))
+            ('curl_cffi', 'utils.media_services.base_downloader'),
+        ]
+        result = subprocess.run([sys.executable, '-c', _IMPORT_PROBE, json.dumps(cases)],
+                                cwd=ROOT, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(result.stdout), ['curl_cffi'])
 
 
 if __name__ == '__main__':

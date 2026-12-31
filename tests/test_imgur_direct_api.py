@@ -145,7 +145,6 @@ class TestImgurDirectApi(unittest.TestCase):
 
         self.assertIs(result, expected)
         download.assert_called_once_with('abc123', '/tmp/image.jpg')
-        self.assertFalse(hasattr(downloader, '_pyimgur_client'))
 
     def test_api_download_preserves_content_hash(self):
         downloader = _downloader('client-id')

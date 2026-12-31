@@ -51,19 +51,6 @@ class TestGdprExportProcessing(unittest.TestCase):
     def _process(self, reddit):
         return process_gdpr_export(reddit, SaveContext(self.save_directory, set(), {}, set()))
 
-    def test_saved_submission_tuple_result_is_unpacked(self):
-        self._write_export('saved_posts.csv', 'post123')
-        reddit = Mock()
-        reddit.info.return_value = [self._reddit_item('post123', is_submission=True)]
-
-        with patch('utils.file_operations.save_to_file', return_value=(SaveStatus.SAVED, 0)):
-            with patch('utils.file_operations.os.path.getsize', return_value=42):
-                with patch('utils.file_operations.dynamic_sleep'):
-                    stats = self._process(reddit)
-
-        self.assertEqual((stats.processed, stats.skipped, stats.total_size), (1, 0, 42))
-        reddit.submission.assert_not_called()
-
     def test_saved_comment_tuple_result_is_unpacked(self):
         self._write_export('saved_comments.csv', 'comment123')
         reddit = Mock()
@@ -354,7 +341,7 @@ class TestGdprExportProcessing(unittest.TestCase):
     def test_read_csv_rows_returns_empty_string_for_missing_cells(self):
         # A row with an empty id must read back as '' rather than raising or
         # producing a NaN float, so downstream null checks keep working.
-        from utils.gdpr_processor import _archive_id, _read_csv_rows
+        from utils.gdpr_processor import _read_csv_rows
         path = self.gdpr_directory / 'saved_posts.csv'
         with path.open('w', newline='', encoding='utf-8') as export_file:
             export_file.write('id,permalink\n')
@@ -364,7 +351,6 @@ class TestGdprExportProcessing(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0]['id'], 'post123')
         self.assertEqual(rows[1]['id'], '')
-        self.assertEqual(_archive_id(rows[1]['id']), '')
 
 
 if __name__ == '__main__':

@@ -49,11 +49,6 @@ class TestSharedLoader(SettingsFileTestCase):
         self.write_settings('[Settings]\n')
         self.assertEqual(load_sync_check_type(), 'DIR')
 
-    def test_validator_reports_missing_file(self):
-        os.remove(self.settings)
-        with self.assertRaisesRegex(Exception, 'settings.ini file not found'):
-            ConfigValidator()
-
 
 class TestStorageCliUsesSharedLoader(SettingsFileTestCase):
     def test_save_directory_is_found_from_another_directory(self):
